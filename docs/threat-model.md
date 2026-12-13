@@ -89,3 +89,12 @@ Remote usage can exceed byte-based estimates or continue after cancellation, so 
 cost accounting is not a hard billing cap. Operator-supplied model prices must be
 conservative; no live paid calls were verified. Dependency/adapter vulnerabilities remain
 possible; the unsuppressed upstream maintenance warning is recorded in verification.md.
+
+## File levels
+
+`lps run` defends trusted files (level 0 system and private files, and whatever the
+rules mark more trusted than the program) from a program you choose to run at a lower
+level, such as a download at level 9. It assumes the kernel enforces Landlock and
+seccomp; it fails closed when it cannot. It does not defend against a program you run
+unconfined, against root, or against kernel bugs. Hard links, UDP and entries created
+later in split folders have the limits listed in [file levels](levels.md#limits).

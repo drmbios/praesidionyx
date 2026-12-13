@@ -58,9 +58,9 @@ sandbox controls performs no workspace operation and still consumes its durable 
 ./scripts/check.sh
 ./scripts/check-sandbox.sh
 docker compose up --build -d --wait
-python3 examples/lifecycle/demo.py
-python3 examples/capabilities/demo.py
-python3 examples/tools/demo.py
+docker compose exec -T --user 10001:10001 lpsd lps-demo lifecycle
+docker compose exec -T --user 10001:10001 lpsd lps-demo capabilities
+docker compose exec -T --user 10001:10001 lpsd lps-demo tools
 docker compose exec --user 10001:10001 lpsd lps features
 docker compose exec --user 10001:10001 lpsd lps audit verify
 ```

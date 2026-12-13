@@ -37,6 +37,12 @@ It grants only bootstrap / agent.spawn / agents. Spawn:
 {"spec":{"name":"demo","provider":"mock","model":"mock-v1","prompt":"Hello","context_window":4096},"budget":{"tokens":4096,"wall_time_ms":60000,"tool_calls":16,"cost_microusd":0},"capability":"SPAWN_BISCUIT"}
 ```
 
+`spec.level` is optional (0 or absent means unset). It sets the agent's LPS level, 1 to 9:
+unset means 7 (public) for a new agent and the parent's level for a child. A level above 9
+is invalid. Levels 8 and 9 start with untrusted context and are denied `http.get`; a child
+with a lower (more trusted) level than its parent is denied, recorded as `denied.level`.
+See [file levels and zones](levels.md).
+
 Spawn returns agent plus secret session_token, exit_capability and local_capability.
 The own-UUID exit grant is one-use; local grant covers only memory/message/yield/child
 creation and lasts 24 hours with 100,000 calls. Authentication and authority are separate.
@@ -121,11 +127,11 @@ Separate workspace/session/identity, inherited taint, original scope and root qu
 remain. Nested delegation must use the exact inherited token; invocation can further
 attenuate it. Parent termination kills descendants, even during initial inference.
 
-Dependency-free SDK: AgentClient(bootstrap_key, base_url, timeout=65); spawn accepts
-provider/model/context_window/budget overrides; memory(credentials, operation, ...),
-message(credentials, operation, ...), spawn_child(credentials, spec, budget, tool,
-resource, delegated_capability, approval_id=""). Invoke parses result_json into result.
-See executable demos for complete credential-safe requests. Provider completion happens
+Rust SDK (`crates/lps-sdk`): `AgentClient::new(bootstrap_key, base_url)` accepts only loopback
+addresses and ignores proxies; `spawn`, `invoke`, `invoke_as`, `memory`, `message`,
+`spawn_child`, `exit` and `health` send the same JSON as above, and `spec(name, prompt,
+context_window, level)` builds a mock spec. Invoke parses result_json into result.
+See the `lps-demo` programs for complete credential-safe requests. Provider completion happens
 once on spawn; callers drive subsequent syscalls, not an automatic planner.
 
 ## Audit and errors

@@ -12,7 +12,7 @@ A Biscuit independently grants the requested authority. Supervisors use their se
 key and socket; their available operations are explicitly allowlisted. No agent token
 can issue capabilities, list agents or inspect audit records.
 
-`lps-caps` uses biscuit-auth 6 with an Ed25519 root key. The authority block includes
+`lps-caps` uses biscuit-auth 7 with an Ed25519 root key. The authority block includes
 a unique grant ID and exact operation/resource pair, plus checks for authenticated
 subject, expiry, cumulative calls used and requested budget ceilings. Ambient context
 comes only from the server. Explicit `trusting authority` scopes include the authorizer
@@ -296,3 +296,14 @@ References: [rmcp](https://docs.rs/rmcp/3.5.0/rmcp/),
 Compose defaults to the unoptimized `quickstart` Cargo profile with debug symbols disabled
 to shorten initial compilation. `LPS_BUILD_PROFILE=release` selects optimization. Both
 profiles use identical policy and confinement code; neither relaxes a security control.
+
+## File levels and zones
+
+`lps-levels` holds the level model shared by the CLI and the daemon: ten levels, the
+firewalld-matched zones, rules files, extended-attribute marks, and the read, change and
+run decisions. `lps run` turns a level into a Landlock allow-list built from the rules
+(with carve-outs where a more restrictive folder sits inside a more trusted one) and a
+seccomp filter for sockets, terminal ioctls and namespaces, then executes the program.
+It does this before any async runtime starts, so the process is still single-threaded.
+In the daemon, each agent's level limits networking, starting taint and child
+delegation. Details: [file levels and zones](levels.md).
