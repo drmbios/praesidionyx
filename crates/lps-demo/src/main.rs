@@ -271,7 +271,9 @@ fn capabilities() -> Result<()> {
 
     // Copies hold signed metadata and a public key, never secret signing keys.
     let copy = std::env::temp_dir().join(format!("lps-audit-demo-{}", std::process::id()));
-    std::fs::create_dir_all(&copy)?;
+    // A new private folder: refuse one that already exists, so nobody can plant links in it.
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().mode(0o700).create(&copy)?;
     let result = (|| -> Result<()> {
         for name in ["audit.jsonl", "audit.head", "audit.pub"] {
             std::fs::copy(state_dir().join(name), copy.join(name))?;

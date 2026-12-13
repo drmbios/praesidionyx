@@ -24,3 +24,23 @@ warning remains documented in verification.md.
 
 The repository access review found only the owner as a collaborator, with no deploy
 keys, repository webhooks, Actions secrets or self-hosted runners configured.
+
+## Findings raised again by the LPS rename (PR #9, 2026-12-13)
+
+The rename moved every file, so CodeQL reports the findings above again under new
+alert numbers, at the same sources and sinks:
+
+| Files | Same review as above |
+| --- | --- |
+| `crates/lpsd/src/main.rs`, `crates/lpsd/src/kernel.rs`, `crates/lpsd/src/auth.rs` | Operator state directory; kernel field imprecision |
+| `crates/lps-audit/src/lib.rs` | Audit paths and aggregate taint |
+| `crates/lps-sandbox/src/runner.rs` | Trusted executable location; structured bubblewrap argument |
+
+The rest are new code that runs as the operator, never on agent input:
+
+| Files | Source and sink review |
+| --- | --- |
+| `crates/lps-demo/src/main.rs` | The demo runner reads `LPS_STATE_DIR`, `LPS_BIN` and `TMPDIR` set by whoever runs it, and re-runs its own `current_exe` to record itself. Its temporary audit copy is a new 0700 folder that must not already exist, and the capability file is created new with mode 0600. |
+| `crates/lps-levels/tests/enforce.rs` | The test re-runs its own test binary with a temporary folder it just created, then checks confinement inside it. |
+
+These decisions are the repository owner's; reopen any of them if the trust boundary changes.
