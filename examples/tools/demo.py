@@ -7,11 +7,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk" / "python"))
-from praesidionyx import AgentClient
+from lps import AgentClient
 
 
 def compose(*args, input=None):
-    return subprocess.check_output(["docker", "compose", "exec", "-T", "--user", "10001:10001", "praesidionyxd", *args], input=input, text=True)
+    return subprocess.check_output(["docker", "compose", "exec", "-T", "--user", "10001:10001", "lpsd", *args], input=input, text=True)
 
 
 def expect_error(code, call):
@@ -23,19 +23,19 @@ def expect_error(code, call):
         raise AssertionError("request unexpectedly succeeded")
 
 
-address = subprocess.check_output(["docker", "compose", "port", "praesidionyxd", "8080"], text=True).strip()
+address = subprocess.check_output(["docker", "compose", "port", "lpsd", "8080"], text=True).strip()
 assert address.startswith("127.0.0.1:")
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 with opener.open("http://" + address + "/healthz", timeout=5) as response:
     assert json.load(response)["tool_execution_enabled"], "mandatory confinement unavailable"
-client = AgentClient(compose("cat", "/var/lib/praesidionyx/bootstrap.key").strip(), "http://" + address)
-a = client.spawn(json.loads(compose("praesidionyx", "caps", "issue"))["capability"], name="sandbox-demo")
-b = client.spawn(json.loads(compose("praesidionyx", "caps", "issue"))["capability"], name="isolated-neighbor")
+client = AgentClient(compose("cat", "/var/lib/lps/bootstrap.key").strip(), "http://" + address)
+a = client.spawn(json.loads(compose("lps", "caps", "issue"))["capability"], name="sandbox-demo")
+b = client.spawn(json.loads(compose("lps", "caps", "issue"))["capability"], name="isolated-neighbor")
 agent_id = a["agent"]["agent_id"]
 
 
 def grant(tool, resource, calls=1):
-    return json.loads(compose("praesidionyx", "caps", "issue-tool", agent_id, tool, resource, "--max-calls", str(calls)))["capability"]
+    return json.loads(compose("lps", "caps", "issue-tool", agent_id, tool, resource, "--max-calls", str(calls)))["capability"]
 
 
 def invoke(tool, args, capability="", session=None, target=None):
@@ -63,20 +63,20 @@ print("PASS: missing capability, wrong session/agent/path, traversal and quota r
 private_cap = grant("http.get", "http://127.0.0.1/")
 pending = invoke("http.get", {"url": "http://127.0.0.1/"}, private_cap)
 assert pending["outcome"] == "needs_approval"
-compose("praesidionyx", "approve", pending["request_id"])
+compose("lps", "approve", pending["request_id"])
 expect_error(503, lambda: client.invoke(agent_id, a["session_token"], "http.get", {"url":"http://127.0.0.1/"}, private_cap, pending["request_id"]))
 print("PASS: private-network HTTP rejected even with a signed URL capability")
 # gRPC Invoke is exercised through the CLI, while HTTP Invoke was exercised above.
 credentials = json.dumps(a)
 # Store only the capability in a private short-lived file inside the container.
-cap_file = compose("mktemp", "/tmp/praesidionyx-tool-cap.XXXXXX").strip()
+cap_file = compose("mktemp", "/tmp/lps-tool-cap.XXXXXX").strip()
 try:
     compose("sh", "-c", 'cat > "$1"', "sh", cap_file, input=grant("fs.read", "note.txt"))
-    rpc = json.loads(compose("praesidionyx", "invoke", "fs.read", "--credentials-file", "/dev/stdin", "--capability-file", cap_file, "--args", '{"path":"note.txt"}', input=credentials))
+    rpc = json.loads(compose("lps", "invoke", "fs.read", "--credentials-file", "/dev/stdin", "--capability-file", cap_file, "--args", '{"path":"note.txt"}', input=credentials))
     assert json.loads(rpc["result_json"])["output"]["content"] == read["result"]["output"]["content"]
 finally:
     compose("rm", "-f", cap_file)
 for spawned in (a, b):
     client.exit(spawned["agent"]["agent_id"], spawned["session_token"], spawned["exit_capability"])
-json.loads(compose("praesidionyx", "audit", "verify"))
+json.loads(compose("lps", "audit", "verify"))
 print("PASS: Unix gRPC Invoke, lifecycle cleanup and signed audit verification")

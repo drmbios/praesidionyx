@@ -7,23 +7,23 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdk" / "python"))
-from praesidionyx import AgentClient
+from lps import AgentClient
 
 
 def compose(*args, input=None):
     return subprocess.check_output(
-        ["docker", "compose", "exec", "-T", "--user", "10001:10001", "praesidionyxd", *args],
+        ["docker", "compose", "exec", "-T", "--user", "10001:10001", "lpsd", *args],
         input=input, text=True,
     )
 
 
 def client():
-    address = subprocess.check_output(["docker", "compose", "port", "praesidionyxd", "8080"], text=True).strip()
+    address = subprocess.check_output(["docker", "compose", "port", "lpsd", "8080"], text=True).strip()
     assert address.startswith("127.0.0.1:"), "refusing to send credentials off loopback"
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open("http://" + address + "/healthz", timeout=5) as response:
         assert json.load(response)["milestone"] == 7
-    return AgentClient(compose("cat", "/var/lib/praesidionyx/bootstrap.key").strip(), "http://" + address)
+    return AgentClient(compose("cat", "/var/lib/lps/bootstrap.key").strip(), "http://" + address)
 
 
 def spawn(api, name, **kwargs):
@@ -38,12 +38,12 @@ def spawn(api, name, **kwargs):
     limits = []
     for field in ("tokens", "wall_time_ms", "tool_calls", "cost_microusd"):
         limits.extend(("--" + field.replace("_", "-"), str(budget[field])))
-    capability = json.loads(compose("praesidionyx", "caps", "issue", *limits))["capability"]
+    capability = json.loads(compose("lps", "caps", "issue", *limits))["capability"]
     return api.spawn(capability, name=name, **kwargs)
 
 
 def grant(credentials, tool, resource, calls=1):
-    return json.loads(compose("praesidionyx", "caps", "issue-tool", credentials["agent"]["agent_id"], tool, resource, "--max-calls", str(calls)))["capability"]
+    return json.loads(compose("lps", "caps", "issue-tool", credentials["agent"]["agent_id"], tool, resource, "--max-calls", str(calls)))["capability"]
 
 
 def expect_error(code, call):

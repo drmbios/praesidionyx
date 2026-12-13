@@ -8,7 +8,7 @@ from pathlib import Path
 os.chdir(Path(__file__).resolve().parents[1])
 started = time.monotonic()
 # Override a local provider selection for this explicitly offline demonstration.
-environment = dict(os.environ, PRAESIDIONYX_PROVIDER="mock", ANTHROPIC_API_KEY="")
+environment = dict(os.environ, LPS_PROVIDER="mock", ANTHROPIC_API_KEY="")
 subprocess.run(["docker", "compose", "up", "--build", "-d", "--wait"], env=environment, check=True)
 subprocess.run(["sh", "scripts/demo.sh"], env=environment, check=True)
 elapsed = time.monotonic() - started

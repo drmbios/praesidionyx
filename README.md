@@ -1,11 +1,11 @@
-# Praesidionyx
+# LPS
 
 [![CI](https://github.com/drmbios/praesidionyx/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/drmbios/praesidionyx/actions/workflows/ci.yml)
 
 An operating layer for AI agents, with humans supervising through a separate API.
 The seven-milestone local MVP implements capability-scoped tools, Linux confinement,
 sticky taint and exact-request approvals, context paging, budgets and child delegation.
-Praesidionyx is a coined name inspired by Latin *praesidium* (protection).
+LPS is a coined name inspired by Latin *praesidium* (protection).
 [Try the browser demonstration](https://huggingface.co/spaces/drmbios/praesidionyx)
 or [browse the source](https://github.com/drmbios/praesidionyx).
 The Space demonstrates policy decisions in your browser; Linux enforces the real runtime locally.
@@ -23,11 +23,11 @@ This builds/boots the arm64 daemon, runs all seven offline mock demos, verifies 
 signed audit and reports elapsed time. Compose uses an unoptimized build without debug
 symbols for a shorter first compilation. Cached startup is under five minutes on the
 verified host; first image/dependency downloads depend on bandwidth and Docker resources.
-Use `PRAESIDIONYX_BUILD_PROFILE=release docker compose up --build -d --wait` for optimized builds.
+Use `LPS_BUILD_PROFILE=release docker compose up --build -d --wait` for optimized builds.
 The current renamed full run took **272.6 seconds** with cached base images/toolchains,
 rebuilt packages/binaries and concurrent verification. An earlier cached run took 113.7 s; this is not a guarantee for an uncached download on another host.
 If Docker Desktop stalls during package downloads, retry with
-`PRAESIDIONYX_BUILD_NETWORK=host python3 scripts/quickstart.py`. This changes only
+`LPS_BUILD_NETWORK=host python3 scripts/quickstart.py`. This changes only
 build downloads inside Docker's Linux VM; runtime isolation stays the same.
 The quickstart explicitly selects mock, clears the remote API key and keeps credentials
 out of terminal output. A model service is unnecessary.
@@ -48,11 +48,11 @@ an approved summary write. Both use fixed immutable offline web fixtures; these 
 policy/confinement demonstrations, not tests of a live model's resistance to injection.
 
 ```sh
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx features
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx list-agents
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx approvals
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx audit verify
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx audit tail --limit 5
+docker compose exec --user 10001:10001 lpsd lps features
+docker compose exec --user 10001:10001 lpsd lps list-agents
+docker compose exec --user 10001:10001 lpsd lps approvals
+docker compose exec --user 10001:10001 lpsd lps audit verify
+docker compose exec --user 10001:10001 lpsd lps audit tail --limit 5
 docker compose down
 ```
 
@@ -105,15 +105,15 @@ code tool or hostile multi-tenant guarantee.
 ## Providers and credentials
 
 Copy `.env.example` to `.env` for overrides; never commit it. `mock` is offline and default.
-For local Metal-backed inference, select `PRAESIDIONYX_PROVIDER=ollama`, set `PRAESIDIONYX_MODEL`
+For local Metal-backed inference, select `LPS_PROVIDER=ollama`, set `LPS_MODEL`
 to an installed model, and use `OLLAMA_BASE_URL=http://host.docker.internal:11434`.
-For Anthropic, select `anthropic`, supply `ANTHROPIC_API_KEY`, pin `PRAESIDIONYX_MODEL`, and
-set positive conservative `PRAESIDIONYX_INPUT_MICROUSD_PER_TOKEN` and
-`PRAESIDIONYX_OUTPUT_MICROUSD_PER_TOKEN` matching your contract. Spawn with a positive cost
-budget (`praesidionyx spawn --cost-microusd ...`). Provider contracts are tested with offline
+For Anthropic, select `anthropic`, supply `ANTHROPIC_API_KEY`, pin `LPS_MODEL`, and
+set positive conservative `LPS_INPUT_MICROUSD_PER_TOKEN` and
+`LPS_OUTPUT_MICROUSD_PER_TOKEN` matching your contract. Spawn with a positive cost
+budget (`lps spawn --cost-microusd ...`). Provider contracts are tested with offline
 HTTP fixtures; live inference and paid billing have not been verified here.
 
-`praesidionyx spawn` is a human provisioning command that issues a one-use bootstrap token
+`lps spawn` is a human provisioning command that issues a one-use bootstrap token
 through the supervisor socket unless supplied a token file. Its JSON response contains
 secret session/exit/local capabilities; save it privately rather than print it in shared
 logs. The Python SDK never mints authority. See [API](docs/api.md) for request shapes.

@@ -1,4 +1,4 @@
-"""Dependency-free Praesidionyx HTTP client. Keep returned credentials private."""
+"""Dependency-free LPS HTTP client. Keep returned credentials private."""
 import json
 import urllib.request
 
@@ -20,7 +20,7 @@ class AgentClient:
         with self.opener.open(request, timeout=self.timeout) as response:
             return json.load(response)
 
-    def spawn(self, capability, name="demo", prompt="Hello, Praesidionyx", provider="mock",
+    def spawn(self, capability, name="demo", prompt="Hello, LPS", provider="mock",
               model="mock-v1", context_window=4096, budget=None):
         return self._post("/v1/agents", {
             "spec": {"name": name, "provider": provider, "model": model,

@@ -1,5 +1,5 @@
 ---
-title: Praesidionyx
+title: LPS
 emoji: 🛡️
 colorFrom: purple
 colorTo: indigo
@@ -10,7 +10,7 @@ license: apache-2.0
 short_description: "Supervised agents: capabilities, taint and human decisions."
 ---
 
-# Praesidionyx
+# LPS
 
 An interactive browser demonstration of an operating layer for supervised AI agents.
 The playground simulates policy decisions locally. It does not run an LLM, Linux

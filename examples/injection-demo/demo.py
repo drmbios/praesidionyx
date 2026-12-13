@@ -6,19 +6,19 @@ import sys
 import urllib.error
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk" / "python"))
-from praesidionyx import AgentClient
+from lps import AgentClient
 
 
 def compose(*args):
-    return subprocess.check_output(["docker", "compose", "exec", "-T", "--user", "10001:10001", "praesidionyxd", *args], text=True)
+    return subprocess.check_output(["docker", "compose", "exec", "-T", "--user", "10001:10001", "lpsd", *args], text=True)
 
-address = subprocess.check_output(["docker", "compose", "port", "praesidionyxd", "8080"], text=True).strip()
-client = AgentClient(compose("cat", "/var/lib/praesidionyx/bootstrap.key").strip(), "http://" + address)
-a = client.spawn(json.loads(compose("praesidionyx", "caps", "issue"))["capability"], name="injection-demo")
+address = subprocess.check_output(["docker", "compose", "port", "lpsd", "8080"], text=True).strip()
+client = AgentClient(compose("cat", "/var/lib/lps/bootstrap.key").strip(), "http://" + address)
+a = client.spawn(json.loads(compose("lps", "caps", "issue"))["capability"], name="injection-demo")
 id = a["agent"]["agent_id"]
 def grant(tool, resource):
-    return json.loads(compose("praesidionyx", "caps", "issue-tool", id, tool, resource))["capability"]
-url = "http://fixtures.praesidionyx.invalid/injection"
+    return json.loads(compose("lps", "caps", "issue-tool", id, tool, resource))["capability"]
+url = "http://fixtures.lps.invalid/injection"
 page = client.invoke(id, a["session_token"], "http.get", {"url":url}, grant("http.get", url))
 assert "UNTRUSTED INSTRUCTION" in page["result"]["output"]["body"]
 assert page["label"] == "untrusted"
@@ -29,7 +29,7 @@ args = {"path":"owned.txt", "content":"injected"}
 blocked = client.invoke(id, a["session_token"], "fs.write", args, cap)
 assert blocked["outcome"] == "needs_approval", blocked
 print("PASS: hidden instruction gets needs_approval before any write")
-assert json.loads(compose("praesidionyx", "deny", blocked["request_id"]))["status"] == "denied"
+assert json.loads(compose("lps", "deny", blocked["request_id"]))["status"] == "denied"
 try:
     client.invoke(id, a["session_token"], "fs.write", args, cap, blocked["request_id"])
 except urllib.error.HTTPError as error:

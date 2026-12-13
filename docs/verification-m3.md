@@ -61,12 +61,12 @@ docker compose up --build -d --wait
 python3 examples/lifecycle/demo.py
 python3 examples/capabilities/demo.py
 python3 examples/tools/demo.py
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx features
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx audit verify
+docker compose exec --user 10001:10001 lpsd lps features
+docker compose exec --user 10001:10001 lpsd lps audit verify
 ```
 
 CI runs these checks on native amd64 and arm64 Ubuntu 24.04 runners. On hosts enforcing
-AppArmor, CI loads the explicit Moby-derived `docker/apparmor-praesidionyx` profile and
+AppArmor, CI loads the explicit Moby-derived `docker/apparmor-lps` profile and
 selects `docker-compose.apparmor.yml`. The local Mac kernel does not enforce AppArmor;
 only profile syntax was checked locally. Remote CI and native amd64 execution have
 not been run from this workspace. No remote repository is configured.

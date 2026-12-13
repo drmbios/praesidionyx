@@ -34,7 +34,7 @@ The complete Rust runtime, tests and documentation live on GitHub.
 
 ## Rename compatibility
 
-Praesidionyx replaces the previous development name. Crates, binaries, environment
+LPS replaces the previous development name. Crates, binaries, environment
 variables, Python module, gRPC package, fixture URLs, AppArmor profile and state path
 use the new name. HTTP request shapes remain unchanged. Existing clients must update
 imports, commands, environment variables and the gRPC package.
@@ -46,7 +46,7 @@ and that tampering still fails. Old agent identities/sessions are ephemeral and 
 not recover at daemon restart; SQLite history and signing keys must be preserved.
 
 On the verified host, the old daemon was stopped before copying the entire state
-volume, preserving ownership/modes, into `praesidionyx_praesidionyx-state`. The original
+volume, preserving ownership/modes, into `lps_lps-state`. The original
 volume remains untouched as a backup. Never mount both daemons against one writable
 volume, discard a corrupt log, regenerate signing keys or reset history to pass checks.
 

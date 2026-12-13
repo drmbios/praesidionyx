@@ -6,22 +6,22 @@ WORKDIR /app
 
 FROM development AS builder
 ARG TARGETARCH
-ARG PRAESIDIONYX_BUILD_PROFILE=release
+ARG LPS_BUILD_PROFILE=release
 COPY . .
-RUN --mount=type=cache,id=praesidionyx-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=praesidionyx-build-${TARGETARCH},target=/app/target \
-    case "$PRAESIDIONYX_BUILD_PROFILE" in release|quickstart) ;; *) exit 1;; esac && \
-    cargo build --locked --profile "$PRAESIDIONYX_BUILD_PROFILE" --bin praesidionyxd --bin praesidionyx --bin praesidionyx-tool && \
-    mkdir /out && cp "target/$PRAESIDIONYX_BUILD_PROFILE/praesidionyxd" "target/$PRAESIDIONYX_BUILD_PROFILE/praesidionyx" "target/$PRAESIDIONYX_BUILD_PROFILE/praesidionyx-tool" /out/
+RUN --mount=type=cache,id=lps-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=lps-build-${TARGETARCH},target=/app/target \
+    case "$LPS_BUILD_PROFILE" in release|quickstart) ;; *) exit 1;; esac && \
+    cargo build --locked --profile "$LPS_BUILD_PROFILE" --bin lpsd --bin lps --bin lps-tool && \
+    mkdir /out && cp "target/$LPS_BUILD_PROFILE/lpsd" "target/$LPS_BUILD_PROFILE/lps" "target/$LPS_BUILD_PROFILE/lps-tool" /out/
 
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update && apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y --no-install-recommends ca-certificates curl util-linux bubblewrap libseccomp2 && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 10001 praesidionyx && useradd --uid 10001 --gid praesidionyx --no-create-home praesidionyx \
-    && mkdir -p /var/lib/praesidionyx && chown praesidionyx:praesidionyx /var/lib/praesidionyx && chmod 0700 /var/lib/praesidionyx
-COPY --from=builder /out/praesidionyxd /out/praesidionyx /out/praesidionyx-tool /usr/local/bin/
-COPY docker/entrypoint.sh /usr/local/bin/praesidionyx-entrypoint
+    && groupadd --gid 10001 lps && useradd --uid 10001 --gid lps --no-create-home lps \
+    && mkdir -p /var/lib/lps && chown lps:lps /var/lib/lps && chmod 0700 /var/lib/lps
+COPY --from=builder /out/lpsd /out/lps /out/lps-tool /usr/local/bin/
+COPY docker/entrypoint.sh /usr/local/bin/lps-entrypoint
 USER 0:0
-ENV PRAESIDIONYX_STATE_DIR=/var/lib/praesidionyx
-ENTRYPOINT ["praesidionyx-entrypoint"]
-CMD ["praesidionyxd"]
+ENV LPS_STATE_DIR=/var/lib/lps
+ENTRYPOINT ["lps-entrypoint"]
+CMD ["lpsd"]

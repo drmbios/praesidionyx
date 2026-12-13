@@ -24,7 +24,7 @@ assert any(i["id"] == apple["id"] for i in restored["items"])
 assert restored["label"] == "untrusted"
 expect_error(400, lambda: api.memory(b, "rollback", snapshot_id=snapshot))
 assert not any(i["id"] == apple["id"] for i in api.memory(b, "recall", content="apple", max_tokens=128))
-rpc = json.loads(compose("praesidionyx", "memory", "--credentials-file", "/dev/stdin", "context", input=json.dumps(a)))
+rpc = json.loads(compose("lps", "memory", "--credentials-file", "/dev/stdin", "context", input=json.dumps(a)))
 assert rpc["label"] == "untrusted"
 for credentials in (a, b):
     finish(api, credentials)

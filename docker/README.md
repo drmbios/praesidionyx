@@ -1,8 +1,8 @@
 # Runtime security
 
 Compose defaults to linux/arm64 and the short-compilation `quickstart` Cargo profile.
-Set `PRAESIDIONYX_PLATFORM=linux/amd64` on x86; CI has native runners for both architectures.
-Set `PRAESIDIONYX_BUILD_PROFILE=release` for optimized binaries. No images are published.
+Set `LPS_PLATFORM=linux/amd64` on x86; CI has native runners for both architectures.
+Set `LPS_BUILD_PROFILE=release` for optimized binaries. No images are published.
 
 The trusted root entrypoint uses SYS_ADMIN to remount its private cgroup hierarchy,
 CHOWN to delegate it, and SETUID/SETGID/SETPCAP to drop identity/groups/all capability sets.
@@ -18,7 +18,7 @@ Landlock V3, seven namespaces and delegated cgroup limits. Startup probes actual
 confinement. Missing controls leave lifecycle/memory/audit available and disable tools.
 
 Docker Desktop on the verified Mac has no AppArmor enforcement. On Ubuntu 24.04 with
-AppArmor 4, load `docker/apparmor-praesidionyx` with apparmor_parser and select the explicit
+AppArmor 4, load `docker/apparmor-lps` with apparmor_parser and select the explicit
 `docker-compose.apparmor.yml` override. CI does this when AppArmor is present. The
 Moby-derived profile permits required setup mounts/userns and retains proc/sys denials;
 it does not disable AppArmor globally. Local parser validation is not enforcement proof.

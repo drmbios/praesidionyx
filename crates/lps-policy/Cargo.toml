@@ -1,0 +1,10 @@
+[package]
+name = "lps-policy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lps-caps = { path = "../lps-caps" }
+anyhow.workspace = true
+serde.workspace = true

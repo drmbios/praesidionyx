@@ -4,7 +4,7 @@ Use stable Rust, `cargo fmt`, strict Clippy, and `cargo test --workspace --locke
 Install `protoc`, or use `scripts/check.sh` to run everything in Docker. Keep the
 lockfile committed. Tests must not need a model service or API key.
 
-All crates forbid unsafe code except praesidionyx-sandbox; every unsafe block there must
+All crates forbid unsafe code except lps-sandbox; every unsafe block there must
 explain its safety invariants. Document security/convenience tradeoffs and update the
 STRIDE threat model whenever authority or trust boundaries change. Do not implement
 future security controls as successful no-ops. Add tests for cross-agent and cross-role

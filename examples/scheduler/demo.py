@@ -29,9 +29,9 @@ assert received["kind"] == "task" and received["label"] == "untrusted"
 assert api.memory(child, "context")["label"] == "untrusted"
 assert api.message(parent, "yield")["yielded"]
 for action, state in (("pause", "paused"), ("resume", "running")):
-    assert json.loads(compose("praesidionyx", action, pid))["state"] == state
-assert json.loads(compose("praesidionyx", "kill", pid))["state"] == "killed"
-assert next(a for a in json.loads(compose("praesidionyx", "list-agents"))["agents"] if a["agent_id"] == cid)["state"] == "killed"
+    assert json.loads(compose("lps", action, pid))["state"] == state
+assert json.loads(compose("lps", "kill", pid))["state"] == "killed"
+assert next(a for a in json.loads(compose("lps", "list-agents"))["agents"] if a["agent_id"] == cid)["state"] == "killed"
 print("PASS: typed messages propagate taint; pause/resume and parent kill cascade work")
 limited = spawn(api, "one-tool-budget", budget={"tokens":4096, "wall_time_ms":60000, "tool_calls":1, "cost_microusd":0})
 lid = limited["agent"]["agent_id"]
@@ -39,7 +39,7 @@ result = api.invoke(lid, limited["session_token"], "fs.read", {"path":"missing.t
 assert result["result"]["is_error"]
 deadline = time.monotonic() + 2
 while True:
-    state = next(a for a in json.loads(compose("praesidionyx", "list-agents"))["agents"] if a["agent_id"] == lid)["state"]
+    state = next(a for a in json.loads(compose("lps", "list-agents"))["agents"] if a["agent_id"] == lid)["state"]
     if state == "killed":
         break
     assert time.monotonic() < deadline, "scheduler failed to terminate exhausted agent"

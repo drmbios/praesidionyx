@@ -1,9 +1,9 @@
 # Agent and supervisor API
 
 Agent HTTP: `127.0.0.1:18080`; supervisor HTTP: `127.0.0.1:18081`. gRPC services use
-separate `agent.sock` / `supervisor.sock` in PRAESIDIONYX_STATE_DIR. Except `/healthz`, requests
+separate `agent.sock` / `supervisor.sock` in LPS_STATE_DIR. Except `/healthz`, requests
 require `Authorization: Bearer KEY`. JSON uses snake_case; large uint64 values need care
-in JavaScript. The source contract is `crates/praesidionyxd/proto/praesidionyx.proto`.
+in JavaScript. The source contract is `crates/lpsd/proto/lps.proto`.
 
 | Operation | gRPC | HTTP | Authority |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Read arguments: path; write: path/content; HTTP: url. Unknown arguments fail. Pa
 plain relative ASCII, no traversal/symlink/hardlinks; parent directories must exist.
 UTF-8 I/O is bounded to 32 KiB. HTTP permits public IPv4 on scheme-default port 80/443,
 verified HTTPS, no redirects/proxy/credentials/fragments/custom headers. Two exact
-reserved URLs, `http://fixtures.praesidionyx.invalid/injection` and `/research`, return
+reserved URLs, `http://fixtures.lps.invalid/injection` and `/research`, return
 immutable offline fixtures through the same confined worker.
 
 Invoke returns outcome completed, label untrusted, result_json with output, sandbox,
@@ -80,8 +80,8 @@ with approval_id. A decision never executes it. Changed arguments/capability/con
 expiry, denial or replay fail. Approval cannot override a capability or unavailable
 confinement. Queue decisions are ephemeral and expire after five minutes.
 
-CLI: `praesidionyx approvals`, `praesidionyx approve REQUEST`, `praesidionyx deny REQUEST`;
-`praesidionyx invoke fs.read --credentials-file SPAWN_JSON --capability-file GRANT_JSON
+CLI: `lps approvals`, `lps approve REQUEST`, `lps deny REQUEST`;
+`lps invoke fs.read --credentials-file SPAWN_JSON --capability-file GRANT_JSON
 --args '{"path":"note.txt"}'`. Add --approval-id for an exact approved retry. Token
 files may contain raw tokens or issuance JSON. Keep credentials private.
 
@@ -102,7 +102,7 @@ ranked items within min(requested limit, context limit). Rollback restores resid
 IDs without deleting long-term history or clearing taint. Cross-owner access fails.
 Agent-supplied trusted labels cannot promote current provenance.
 
-CLI `praesidionyx memory --credentials-file SPAWN_JSON context` prints parsed JSON;
+CLI `lps memory --credentials-file SPAWN_JSON context` prints parsed JSON;
 remember/recall/checkpoint/rollback accept --content, --label, --max-tokens, --snapshot-id.
 
 ## Messages and children
@@ -135,7 +135,7 @@ Audit omits prompts/results/secrets/serialized capabilities. Tail returns JSON s
 For an exported copy, pin the public key through a trusted channel:
 
 ```sh
-praesidionyx audit verify --file audit.jsonl --public-key-file audit.pub --checkpoint audit.head
+lps audit verify --file audit.jsonl --public-key-file audit.pub --checkpoint audit.head
 ```
 
 Without checkpoint, suffix deletion cannot be detected. Corrupted live history refuses

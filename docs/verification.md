@@ -63,8 +63,8 @@ and the inherited child floor even when a broader grant is selected.
 ./scripts/audit.sh
 python3 scripts/quickstart.py
 python3 scripts/record-demo.py
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx features
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx audit verify
+docker compose exec --user 10001:10001 lpsd lps features
+docker compose exec --user 10001:10001 lpsd lps audit verify
 ```
 
 The quickstart selects mock, clears the remote key, builds/boots, runs lifecycle,

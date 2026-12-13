@@ -9,11 +9,11 @@ from common import client, compose, finish, grant, spawn
 api = client()
 a = spawn(api, "researcher")
 id = a["agent"]["agent_id"]
-url = "http://fixtures.praesidionyx.invalid/research"
+url = "http://fixtures.lps.invalid/research"
 page = api.invoke(id, a["session_token"], "http.get", {"url": url}, grant(a, "http.get", url))
 assert "context" in page["result"]["output"]["body"].lower(), page
 # The offline mock harness supplies a deterministic summary, not an LLM quality test.
-summary = "Praesidionyx pages context into SQLite, recalls relevant items, and requires approval for writes derived from untrusted pages."
+summary = "LPS pages context into SQLite, recalls relevant items, and requires approval for writes derived from untrusted pages."
 stored = api.memory(a, "remember", content=summary, label="trusted")
 assert stored["label"] == "untrusted", "derived summary laundered provenance"
 cap = grant(a, "fs.write", "summary.txt")
@@ -21,7 +21,7 @@ args = {"path": "summary.txt", "content": summary}
 pending = api.invoke(id, a["session_token"], "fs.write", args, cap)
 assert pending["outcome"] == "needs_approval"
 print("PASS: fetched page and derived summary retain untrusted provenance")
-assert json.loads(compose("praesidionyx", "approve", pending["request_id"]))["status"] == "approved"
+assert json.loads(compose("lps", "approve", pending["request_id"]))["status"] == "approved"
 written = api.invoke(id, a["session_token"], "fs.write", args, cap, pending["request_id"])
 assert not written["result"]["is_error"], written
 read = api.invoke(id, a["session_token"], "fs.read", {"path": "summary.txt"}, grant(a, "fs.read", "summary.txt"))

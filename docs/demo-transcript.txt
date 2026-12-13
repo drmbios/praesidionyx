@@ -35,7 +35,7 @@ PASS: parent spawns child; delegated read token cannot write or change resource
 PASS: typed messages propagate taint; pause/resume and parent kill cascade work
 PASS: final tool call completes; scheduler kills the exhausted agent
 
-$ praesidionyx audit verify (supervisor Unix socket)
+$ lps audit verify (supervisor Unix socket)
 {
   "head_hash": "e110da0b31aff651a796fde0f30b4dc6ed557bb2e17f578c9b8eb42128238859",
   "public_key": "a0085a06e90d9bbca6df37969625a1ef7d87d23fcecbe300629a74b111479165",

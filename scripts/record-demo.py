@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[1]
 os.chdir(root)
 started = time.monotonic()
 header = {"version": 2, "width": 120, "height": 32, "timestamp": int(time.time()),
-          "title": "Praesidionyx: capabilities, confinement, approvals, memory and scheduling",
+          "title": "LPS: capabilities, confinement, approvals, memory and scheduling",
           "env": {"TERM": "xterm-256color"}}
 # Record only the fixed demo program. Never record a shell, env, or credential files.
 with (root / "docs/demo.cast").open("w") as cast, (root / "docs/demo-transcript.txt").open("w") as transcript:

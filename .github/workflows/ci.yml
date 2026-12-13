@@ -18,7 +18,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      PRAESIDIONYX_PLATFORM: ${{ matrix.platform }}
+      LPS_PLATFORM: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24
         with:
@@ -28,8 +28,8 @@ jobs:
           if docker info --format '{{json .SecurityOptions}}' | grep -q apparmor; then
             sudo apt-get update
             sudo apt-get install -y apparmor
-            sudo apparmor_parser -r docker/apparmor-praesidionyx
-            echo 'PRAESIDIONYX_APPARMOR_PROFILE=praesidionyx-sandbox' >> "$GITHUB_ENV"
+            sudo apparmor_parser -r docker/apparmor-lps
+            echo 'LPS_APPARMOR_PROFILE=lps-sandbox' >> "$GITHUB_ENV"
             echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.apparmor.yml' >> "$GITHUB_ENV"
           fi
       - name: Browser policy tests and JavaScript syntax
@@ -45,7 +45,7 @@ jobs:
       - name: Offline end-to-end acceptance demos
         run: |
           sh scripts/demo.sh
-          docker compose exec -T --user 10001:10001 praesidionyxd praesidionyx features
+          docker compose exec -T --user 10001:10001 lpsd lps features
       - name: Container logs
         if: always()
         run: docker compose logs --no-color
