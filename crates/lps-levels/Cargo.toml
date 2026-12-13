@@ -8,7 +8,6 @@ description = "File trust levels 0-9 and firewalld-style zones for the Local Pre
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 landlock = "0.4"
