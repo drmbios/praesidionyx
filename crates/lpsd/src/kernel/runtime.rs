@@ -313,6 +313,21 @@ impl Kernel {
                 "child requires positive token/time/tool budgets",
             ));
         }
+        {
+            // Checked before any approval: no approval can make a child more trusted.
+            let agents = self.agents.lock().await;
+            let parent_level = agents
+                .get(&request.agent_id)
+                .and_then(|p| p.view.spec.as_ref())
+                .map_or(super::DEFAULT_LEVEL, |s| s.level);
+            if spec.level != 0 && spec.level < parent_level {
+                drop(agents);
+                self.record(&request.agent_id, "agent.spawn_child", "denied.level")?;
+                return Err(Status::permission_denied(
+                    "a child agent cannot be more trusted (a lower level) than its parent",
+                ));
+            }
+        }
         let scope = crate::tool_bus::capability_scope(&request.tool, &request.resource)
             .map_err(|e| Status::invalid_argument(e.to_string()))?;
         self.check_capability(

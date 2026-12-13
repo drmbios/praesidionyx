@@ -29,7 +29,8 @@ fn rules(root: &Path) -> Rules {
 fn child(root: &Path) {
     match lps_levels::enforce::confine(Level::new(5).unwrap(), &rules(root)) {
         Ok(_) => {}
-        Err(e) if format!("{e:#}").contains("Linux 6.") => std::process::exit(77),
+        // Kernels or container profiles without Landlock cannot run this test.
+        Err(e) if format!("{e:#}").contains("Landlock") => std::process::exit(77),
         Err(e) => panic!("{e:#}"),
     }
     let check = |ok: bool, what: &str| {

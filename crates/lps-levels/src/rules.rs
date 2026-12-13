@@ -29,6 +29,7 @@ pub const DEFAULTS: &str = "\
 /opt           0 system
 /srv           0 system
 /var           0 system
+/var/lib       0 private
 /run           0 system
 /proc          0 system
 /sys           0 system

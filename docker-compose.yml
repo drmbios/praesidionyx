@@ -7,7 +7,8 @@ services:
       network: ${LPS_BUILD_NETWORK:-default}
       args:
         LPS_BUILD_PROFILE: ${LPS_BUILD_PROFILE:-quickstart}
-    platform: ${LPS_PLATFORM:-linux/arm64}
+    # Empty means the host's own platform. CI sets linux/amd64 or linux/arm64.
+    platform: ${LPS_PLATFORM:-}
     environment:
       LPS_PROVIDER: ${LPS_PROVIDER:-mock}
       LPS_AGENT_HTTP: 0.0.0.0:8080

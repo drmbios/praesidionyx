@@ -4,6 +4,7 @@ on:
   pull_request:
   schedule:
     - cron: '23 7 * * 1'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -40,3 +41,14 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum --check --strict
           tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --log-opts='--all' .
+  cargo-audit:
+    # CI audits every push; this weekly run catches advisories published later.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24
+        with:
+          persist-credentials: false
+      - name: Audit locked dependencies against RustSec
+        run: ./scripts/audit.sh

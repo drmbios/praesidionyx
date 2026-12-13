@@ -35,7 +35,7 @@ jobs:
       - name: Browser policy tests and JavaScript syntax
         run: |
           node --test space/tests/*.test.mjs
-          node --check space/app.mjs
+          node --check space/app.mjs && node --check space/levels.mjs
       - name: Offline tests, format, strict Clippy
         run: ./scripts/check.sh
       - name: Offline enforcement in real sandboxes

@@ -9,7 +9,9 @@ docker run --rm --network none -v "$PWD:/app" -v lps-cargo:/usr/local/cargo/regi
   lps-dev cargo build --bin lps-tool --locked --offline
 docker run --rm --network none -v "$PWD:/app" -v lps-cargo:/usr/local/cargo/registry -v lps-target:/app/target \
   lps-dev cargo test -p lpsd --lib --no-run --locked --offline --message-format=json > "$metadata"
-test_binary=$(python3 -c 'import json,sys; print(next(x["executable"] for x in map(json.loads,open(sys.argv[1])) if x.get("profile",{}).get("test") and x.get("executable")))' "$metadata")
+# Pick the lpsd test harness from cargo's JSON messages without extra tools.
+test_binary=$(grep '"test":true' "$metadata" | grep -o '"executable":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+[ -n "$test_binary" ] || { echo "could not find the lpsd test binary" >&2; exit 1; }
 docker run --rm --network none -v lps-target:/app/target lps-dev \
   cp /app/target/debug/lps-tool /app/target/debug/deps/lps-tool
 set --
