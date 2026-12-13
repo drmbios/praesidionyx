@@ -47,6 +47,7 @@ pub fn supervisor_operation(operation: &str) -> bool {
             | "supervisor.approvals"
             | "supervisor.decide"
             | "supervisor.kill"
+            | "supervisor.control"
     )
 }
 #[cfg(test)]
@@ -104,4 +105,9 @@ impl Label {
 }
 pub fn needs_approval(label: Label, operation: &str) -> bool {
     label == Label::Untrusted && matches!(operation, "fs.write" | "http.get" | "agent.spawn_child")
+}
+
+/// LPS levels 8 (block) and 9 (drop) have no network; see `lps zone list`.
+pub fn level_allows_network(level: u32) -> bool {
+    level <= 7
 }

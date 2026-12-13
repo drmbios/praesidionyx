@@ -35,6 +35,10 @@ message AgentSpec {
   string model = 3;
   string prompt = 4;
   uint32 context_window = 5;
+  // LPS level 1-9 (see `lps zone list`). 0 means unset: a child inherits its
+  // parent's level, and a top-level agent gets 7 (public). Levels 8 and 9 have
+  // no network and start with untrusted context.
+  uint32 level = 6;
 }
 message SpawnRequest {
   AgentSpec spec = 1;

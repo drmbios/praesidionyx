@@ -23,6 +23,7 @@ fn spec(kernel: &Kernel) -> SpawnRequest {
             model: "mock-v1".into(),
             prompt: "hello".into(),
             context_window: 128,
+            level: 0,
         }),
         budget: Some(Budget {
             tokens: 100,
@@ -609,4 +610,49 @@ async fn tool_capabilities_are_exact_and_missing_controls_fail_closed() {
         Code::PermissionDenied
     );
     k.audit_verify("supervisor").unwrap();
+}
+
+#[tokio::test]
+async fn agent_levels_follow_lps_zones() {
+    let (_state, kernel) = fixture();
+    let default = kernel.spawn("bootstrap", spec(&kernel)).await.unwrap();
+    let view = default.agent.unwrap();
+    assert_eq!(view.spec.unwrap().level, 7, "unset means zone public");
+    assert_eq!(view.context_label, "user");
+
+    let mut too_high = spec(&kernel);
+    too_high.spec.as_mut().unwrap().level = 10;
+    assert_eq!(
+        kernel
+            .spawn("bootstrap", too_high)
+            .await
+            .unwrap_err()
+            .code(),
+        Code::InvalidArgument
+    );
+
+    let mut dropped = spec(&kernel);
+    dropped.spec.as_mut().unwrap().level = 9;
+    let dropped = kernel.spawn("bootstrap", dropped).await.unwrap();
+    let agent = dropped.agent.clone().unwrap();
+    assert_eq!(agent.context_label, "untrusted");
+    let denied = kernel
+        .invoke(
+            &dropped.session_token,
+            InvokeRequest {
+                agent_id: agent.agent_id.clone(),
+                tool: "http.get".into(),
+                args_json: r#"{"url":"https://example.com/"}"#.into(),
+                approval_id: String::new(),
+                capability: String::new(),
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(denied.code(), Code::PermissionDenied);
+    assert!(denied.message().contains("no network"));
+    let tail = kernel
+        .audit_tail("supervisor", AuditTailRequest { limit: 5 })
+        .unwrap();
+    assert!(tail.records_json.iter().any(|r| r.contains("denied.level")));
 }

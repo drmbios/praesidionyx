@@ -131,7 +131,7 @@ once on spawn; callers drive subsequent syscalls, not an automatic planner.
 ## Audit and errors
 
 Audit omits prompts/results/secrets/serialized capabilities. Tail returns JSON strings
-(gRPC 1..100 limit; HTTP defaults 20). Verify returns record count, hash and public key.
+(limit 1..100 on both; HTTP takes `?limit=N` and defaults to 20). Verify returns record count, hash and public key.
 For an exported copy, pin the public key through a trusted channel:
 
 ```sh

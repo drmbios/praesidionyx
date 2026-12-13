@@ -184,7 +184,13 @@ impl Kernel {
             authorization.and(stopped)?;
             return Ok(view);
         }
-        self.authorize_supervisor(token, "supervisor.kill")?;
+        // Pause and resume are reversible, so they carry their own operation name.
+        let operation = if request.action == "kill" {
+            "supervisor.kill"
+        } else {
+            "supervisor.control"
+        };
+        self.authorize_supervisor(token, operation)?;
         let mut agents = self.agents.lock().await;
         let p = agents
             .get_mut(&request.agent_id)
@@ -534,6 +540,7 @@ mod tests {
                         model: "mock-v1".into(),
                         prompt: "hello".into(),
                         context_window: 256,
+                        level: 0,
                     }),
                     budget: Some(budget),
                     capability,
@@ -799,6 +806,7 @@ mod tests {
                             model: "mock-v1".into(),
                             prompt: "hello".into(),
                             context_window: 256,
+                            level: 0,
                         }),
                         budget: Some(Budget {
                             tokens: 512,
@@ -881,6 +889,7 @@ mod tests {
                         model: "mock-v1".into(),
                         prompt: "read notes".into(),
                         context_window: 256,
+                        level: 0,
                     }),
                     budget: Some(Budget {
                         tokens: 512,
@@ -910,7 +919,8 @@ mod tests {
                         provider: "mock".into(),
                         model: "mock-v1".into(),
                         prompt: "hello".into(),
-                        context_window: 256
+                        context_window: 256,
+                        level: 0
                     }),
                     budget: Some(Budget {
                         tokens: 128,

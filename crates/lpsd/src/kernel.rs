@@ -11,6 +11,9 @@ use tokio::sync::Mutex;
 use tonic::Status;
 use uuid::Uuid;
 
+/// Level for agents that do not ask for one: zone public.
+const DEFAULT_LEVEL: u32 = 7;
+
 #[derive(Clone, Copy)]
 pub enum AgentState {
     Created,
@@ -300,6 +303,19 @@ impl Kernel {
         };
         let scope = crate::tool_bus::capability_scope(&request.tool, &resource)
             .map_err(|e| Status::invalid_argument(e.to_string()))?;
+        if request.tool == "http.get" {
+            let level = self.agents.lock().await[&request.agent_id]
+                .view
+                .spec
+                .as_ref()
+                .map_or(DEFAULT_LEVEL, |s| s.level);
+            if !lps_policy::level_allows_network(level) {
+                self.record(&request.agent_id, "http.get", "denied.level")?;
+                return Err(Status::permission_denied(
+                    "agents at level 8 (block) or 9 (drop) have no network",
+                ));
+            }
+        }
         self.check_capability(
             &request.agent_id,
             &request.tool,
@@ -822,12 +838,13 @@ impl Kernel {
                 || budget.tokens > 1000000
                 || budget.tool_calls > 100000
                 || budget.cost_microusd > 1000000000
+                || spec.level > 9
             {
                 return Err(Status::invalid_argument("invalid spec or budget"));
             }
             Ok((spec, budget))
         })();
-        let (spec, budget) = match validated {
+        let (mut spec, budget) = match validated {
             Ok(value) => value,
             Err(error) => {
                 self.record("bootstrap", "agent.spawn", "denied.validation")?;
@@ -852,6 +869,23 @@ impl Kernel {
             }
             runtime.deadline = runtime.deadline.min(parent.runtime.deadline);
             label = label.join(parent.label);
+            let parent_level = parent.view.spec.as_ref().map_or(DEFAULT_LEVEL, |s| s.level);
+            if spec.level == 0 {
+                spec.level = parent_level;
+            }
+            if spec.level < parent_level {
+                self.record(parent_id, "agent.spawn", "denied.level")?;
+                return Err(Status::permission_denied(
+                    "a child agent cannot be more trusted (a lower level) than its parent",
+                ));
+            }
+        }
+        if spec.level == 0 {
+            spec.level = DEFAULT_LEVEL;
+        }
+        if spec.level >= 8 {
+            // Zones block and drop hold untrusted work from the start.
+            label = label.join(lps_policy::Label::Untrusted);
         }
         let identity = SigningKey::from_bytes(&auth::random_bytes::<32>());
         let id = Uuid::new_v4().to_string();
@@ -1098,6 +1132,7 @@ mod approval_tests {
                         model: "mock-v1".into(),
                         prompt: "hello".into(),
                         context_window: 1000,
+                        level: 0,
                     }),
                     budget: Some(budget),
                     capability: cap.capability,

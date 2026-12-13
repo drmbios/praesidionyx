@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod levels;
 use anyhow::Context;
 use clap::{Args as ClapArgs, Parser, Subcommand};
 use hyper_util::rt::TokioIo;
@@ -16,7 +17,7 @@ use tower::service_fn;
 #[derive(Parser)]
 #[command(
     name = "lps",
-    about = "LPS supervisor: capabilities, lifecycle, and signed audit"
+    about = "Local Prevention System (LPS): file levels 0-9, zones, and the agent supervisor"
 )]
 struct Args {
     #[arg(long, env = "LPS_STATE_DIR", default_value = "/var/lib/lps")]
@@ -55,6 +56,36 @@ impl Limits {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// File levels: 0 protects system and home files, 9 is for untrusted files.
+    Level {
+        #[command(subcommand)]
+        command: levels::LevelCommand,
+    },
+    /// Zones: the network side of each level, named after the firewalld zones.
+    Zone {
+        #[command(subcommand)]
+        command: levels::ZoneCommand,
+    },
+    /// Explain in plain words whether a program at a level may read, change or run a path.
+    Explain {
+        /// The program's level: 0 to 9 or a zone name.
+        level: String,
+        /// Optionally read, write or run, then the path. For example: lps explain public write ~/.bashrc
+        #[arg(num_args = 1..=2, required = true)]
+        what: Vec<String>,
+    },
+    /// Run a program confined to a level, for example: lps run --zone public -- firefox
+    Run {
+        #[arg(long, conflicts_with = "zone", required_unless_present = "zone")]
+        level: Option<String>,
+        #[arg(long)]
+        zone: Option<String>,
+        /// Show what would be allowed without running anything.
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
+        command: Vec<String>,
+    },
     ListAgents,
     Approvals,
     Kill {
@@ -109,6 +140,9 @@ enum Command {
         model: String,
         #[arg(long, env = "LPS_PROVIDER", default_value = "mock")]
         provider: String,
+        /// The agent's level, 1 to 9 or a zone name (see `lps zone list`).
+        #[arg(long, default_value = "public")]
+        level: String,
         #[command(flatten)]
         limits: Limits,
         #[arg(long)]
@@ -238,11 +272,42 @@ async fn issue(
         .await?
         .into_inner())
 }
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
     let args = Args::parse();
-    let state = args.state_dir;
-    let output = match args.command {
+    // Level commands stay single-threaded: `lps run` confines this very thread
+    // and then replaces the process with the program.
+    match args.command {
+        Command::Level { command } => levels::level(command),
+        Command::Zone { command } => levels::zone(command),
+        Command::Explain { level, what } => match what.as_slice() {
+            [path] => levels::explain(&level, None, std::path::Path::new(path)),
+            [action, path] => levels::explain(&level, Some(action), std::path::Path::new(path)),
+            _ => unreachable!("clap allows one or two words"),
+        },
+        Command::Run {
+            level,
+            zone,
+            dry_run,
+            command,
+        } => {
+            let level = lps_levels::Level::parse(level.or(zone).as_deref().unwrap_or_default())?;
+            levels::run(level, dry_run, &command)
+        }
+        command => tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()?
+            .block_on(supervise(args.state_dir, command)),
+    }
+}
+
+async fn supervise(state: PathBuf, command: Command) -> anyhow::Result<()> {
+    let output = match command {
+        Command::Level { .. }
+        | Command::Zone { .. }
+        | Command::Explain { .. }
+        | Command::Run { .. } => {
+            unreachable!("handled before the runtime starts")
+        }
         Command::Memory {
             credentials_file,
             operation,
@@ -393,9 +458,15 @@ async fn main() -> anyhow::Result<()> {
             prompt,
             model,
             provider,
+            level,
             limits,
             capability_file,
         } => {
+            let level = lps_levels::Level::parse(&level)?;
+            anyhow::ensure!(
+                level != lps_levels::Level::CORE,
+                "agents always run confined: pick a level from 1 to 9"
+            );
             let budget = limits.budget();
             let capability = match capability_file {
                 Some(path) => read_cap(&path)?,
@@ -408,6 +479,7 @@ async fn main() -> anyhow::Result<()> {
                     model,
                     provider,
                     context_window: 4096,
+                    level: level.number().into(),
                 }),
                 budget: Some(budget),
                 capability,

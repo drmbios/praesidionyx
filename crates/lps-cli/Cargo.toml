@@ -11,6 +11,7 @@ path = "src/main.rs"
 [dependencies]
 lps-caps = { path = "../lps-caps" }
 lps-audit = { path = "../lps-audit" }
+lps-levels = { path = "../lps-levels" }
 hex.workspace = true
 lpsd = { path = "../lpsd" }
 anyhow.workspace = true

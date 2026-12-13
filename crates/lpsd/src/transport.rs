@@ -3,7 +3,7 @@ use crate::{
     proto::{self, agent_syscalls_server::AgentSyscalls, supervisor_server::Supervisor},
 };
 use axum::{
-    extract::{DefaultBodyLimit, Path, State},
+    extract::{DefaultBodyLimit, Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -271,13 +271,22 @@ async fn audit_verify(
 ) -> Result<Json<proto::AuditVerification>, HttpError> {
     Ok(Json(kernel.audit_verify(http_token(&headers))?))
 }
+#[derive(serde::Deserialize)]
+struct TailQuery {
+    #[serde(default = "default_tail_limit")]
+    limit: u32,
+}
+fn default_tail_limit() -> u32 {
+    20
+}
 async fn audit_tail(
     State(kernel): State<Kernel>,
     headers: HeaderMap,
+    Query(query): Query<TailQuery>,
 ) -> Result<Json<proto::AuditTailResponse>, HttpError> {
     Ok(Json(kernel.audit_tail(
         http_token(&headers),
-        proto::AuditTailRequest { limit: 20 },
+        proto::AuditTailRequest { limit: query.limit },
     )?))
 }
 
