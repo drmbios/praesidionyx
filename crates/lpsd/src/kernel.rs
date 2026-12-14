@@ -78,6 +78,33 @@ fn security_error(error: impl std::fmt::Display) -> Status {
     tracing::error!(error = %error, "security storage failure; operation refused");
     Status::unavailable("security storage unavailable; operation refused")
 }
+
+// A workspace is mounted into the worker. Never follow a link in either of
+// the two components below the private state root, even for a valid agent.
+fn workspace_dir(state: &std::path::Path, id: Uuid) -> anyhow::Result<std::path::PathBuf> {
+    use std::{
+        fs,
+        io::ErrorKind,
+        os::unix::fs::{DirBuilderExt, MetadataExt},
+    };
+    let parent = state.join("workspaces");
+    let workspace = parent.join(id.to_string());
+    for path in [&parent, &workspace] {
+        match fs::DirBuilder::new().mode(0o700).create(path) {
+            Ok(()) => {}
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.into()),
+        }
+        let meta = fs::symlink_metadata(path)?;
+        anyhow::ensure!(
+            meta.is_dir()
+                && meta.uid() == rustix::process::geteuid().as_raw()
+                && meta.mode() & 0o022 == 0,
+            "workspace must be a daemon-owned directory without external write access"
+        );
+    }
+    Ok(workspace)
+}
 fn persist_public(path: &std::path::Path, value: &str) -> anyhow::Result<()> {
     use std::{io::Write, os::unix::fs::OpenOptionsExt};
     if path.try_exists()? {
@@ -176,11 +203,13 @@ impl Kernel {
     }
     /// Only the real sandbox probe can enable tools. Lifecycle remains available on failure.
     pub async fn initialize_tools(&mut self) {
-        let id = Uuid::new_v4().to_string();
-        let path = self.state_dir.join("workspaces").join(&id);
+        let uuid = Uuid::new_v4();
+        let id = uuid.to_string();
         let result = async {
-            std::fs::create_dir_all(&path)?;
-            crate::tool_bus::probe(&path, &id).await
+            let path = workspace_dir(&self.state_dir, uuid)?;
+            let result = crate::tool_bus::probe(&path, &id).await;
+            let _ = std::fs::remove_dir(&path);
+            result
         }
         .await;
         let (usability, detail) = match result {
@@ -190,7 +219,6 @@ impl Kernel {
             }
             Err(error) => ("blocked", format!("Tools disabled: {error:#}")),
         };
-        let _ = std::fs::remove_dir(&path);
         let _ = std::fs::remove_dir(std::path::Path::new("/sys/fs/cgroup/agents").join(id));
         self.features.features.push(Feature {
             name: "tool_sandbox".into(),
@@ -362,8 +390,8 @@ impl Kernel {
             process.view.context_label = process.label.as_str().into();
             process.view.context_revision += 1;
         }
-        let workspace = self.state_dir.join("workspaces").join(&request.agent_id);
-        std::fs::create_dir_all(&workspace).map_err(security_error)?;
+        let agent = Uuid::parse_str(&request.agent_id).map_err(security_error)?;
+        let workspace = workspace_dir(&self.state_dir, agent).map_err(security_error)?;
         let result = tokio::select! {
             result=crate::tool_bus::invoke(&workspace,&request.agent_id,&request.tool,&resource,args) => result,
             _=cancel.cancelled() => Err(anyhow::anyhow!("agent preempted or budget exhausted")),
@@ -1096,6 +1124,29 @@ impl Kernel {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(security_error)?,
         })
+    }
+}
+
+#[cfg(test)]
+mod workspace_tests {
+    use super::*;
+    use std::{fs, os::unix::fs::symlink};
+
+    #[test]
+    fn refuses_linked_workspace_and_parent_without_touching_target() {
+        let root = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let id = Uuid::new_v4();
+        let parent = root.path().join("workspaces");
+        symlink(other.path(), &parent).unwrap();
+        assert!(workspace_dir(root.path(), id).is_err());
+        assert_eq!(fs::read_dir(other.path()).unwrap().count(), 0);
+        fs::remove_file(&parent).unwrap();
+        let path = workspace_dir(root.path(), id).unwrap();
+        assert_eq!(workspace_dir(root.path(), id).unwrap(), path);
+        fs::remove_dir(&path).unwrap();
+        symlink(other.path(), &path).unwrap();
+        assert!(workspace_dir(root.path(), id).is_err());
     }
 }
 

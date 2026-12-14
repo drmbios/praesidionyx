@@ -25,22 +25,20 @@ warning remains documented in verification.md.
 The repository access review found only the owner as a collaborator, with no deploy
 keys, repository webhooks, Actions secrets or self-hosted runners configured.
 
-## Findings raised again by the LPS rename (PR #9, 2026-12-13)
+## PR #9 remediation (2026-12-14)
 
-The rename moved every file, so CodeQL reports the findings above again under new
-alert numbers, at the same sources and sinks:
+The [scan of fcd4180](https://github.com/drmbios/praesidionyx/runs/151244577111)
+reported 38 Rust path alerts and six command alerts. The changes below address
+the inputs identified in its data flows. The earlier dismissals cover the old
+revision only.
 
-| Files | Same review as above |
+| Component | Change |
 | --- | --- |
-| `crates/lpsd/src/main.rs`, `crates/lpsd/src/kernel.rs`, `crates/lpsd/src/auth.rs` | Operator state directory; kernel field imprecision |
-| `crates/lps-audit/src/lib.rs` | Audit paths and aggregate taint |
-| `crates/lps-sandbox/src/runner.rs` | Trusted executable location; structured bubblewrap argument |
+| Daemon, keys and audit storage | Check the private state directory and retain its descriptor. Refuse linked workspaces and derive workspace names from UUIDs. |
+| Sandbox | Use the same fixed root-owned worker path in the runtime and the isolated sandbox test. |
+| Demo | Use the installed CLI and the container state volume. Create private random temporary directories under `/tmp` and re-execute the running image via `/proc/self/exe` for recording. |
+| File-level test | Build private fixtures inside the test. Run the checks in a dedicated thread with its own Landlock and seccomp restrictions. |
 
-The rest are new code that runs as the operator, never on agent input:
-
-| Files | Source and sink review |
-| --- | --- |
-| `crates/lps-demo/src/main.rs` | The demo runner reads `LPS_STATE_DIR`, `LPS_BIN` and `TMPDIR` set by whoever runs it, and re-runs its own `current_exe` to record itself. Its temporary audit copy is a new 0700 folder that must not already exist, and the capability file is created new with mode 0600. |
-| `crates/lps-levels/tests/enforce.rs` | The test re-runs its own test binary with a temporary folder it just created, then checks confinement inside it. |
-
-These decisions are the repository owner's; reopen any of them if the trust boundary changes.
+The SDK and demos remain Rust. A Python integration test runs on each CI runner
+and checks the built image without reading any key material. The default CodeQL
+language configuration, query suite and merge protections remain in place.

@@ -1,9 +1,15 @@
 # Agent and supervisor API
 
 Agent HTTP: `127.0.0.1:18080`; supervisor HTTP: `127.0.0.1:18081`. gRPC services use
-separate `agent.sock` / `supervisor.sock` in LPS_STATE_DIR. Except `/healthz`, requests
+separate `agent.sock` / `supervisor.sock` in `LPS_STATE_DIR`. Except `/healthz`, requests
 require `Authorization: Bearer KEY`. JSON uses snake_case; large uint64 values need care
 in JavaScript. The source contract is `crates/lpsd/proto/lps.proto`.
+
+Compose provisions `/var/lib/lps` for the daemon. For a custom Linux installation,
+create the state directory before starting LPS. Use an absolute path without links
+or parent references, owned by the daemon user with mode `0700`. Use the same
+`LPS_STATE_DIR` for the daemon and CLI. The daemon refuses unsafe permissions
+without changing them. The bundled demos require the standard container layout.
 
 | Operation | gRPC | HTTP | Authority |
 |---|---|---|---|

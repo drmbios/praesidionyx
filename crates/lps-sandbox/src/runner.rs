@@ -93,8 +93,18 @@ pub fn launch(
         (tool == "http.get") == connection.is_some(),
         "network connection requires http.get"
     );
-    let binary = std::env::current_exe()?.with_file_name("lps-tool");
-    ensure!(binary.is_file(), "lps-tool must be beside daemon");
+    // The runtime image and the sandbox harness install the same root-owned
+    // worker. Never select a sibling of a user-controlled executable path.
+    const WORKER: &str = "/usr/local/bin/lps-tool";
+    use std::os::unix::fs::MetadataExt;
+    let worker = fs::symlink_metadata(WORKER).context("missing installed lps-tool")?;
+    ensure!(
+        worker.is_file()
+            && worker.uid() == 0
+            && worker.mode() & 0o6022 == 0
+            && worker.mode() & 0o001 != 0,
+        "lps-tool must be a regular root-owned executable without write access for others"
+    );
     let workspace = workspace.canonicalize()?;
     let root = PathBuf::from("/sys/fs/cgroup/agents");
     let agent_group = root.join(agent);
@@ -185,7 +195,7 @@ pub fn launch(
             .arg(&workspace)
             .arg("/work")
             .arg("--ro-bind")
-            .arg(&binary)
+            .arg(WORKER)
             .arg("/worker")
             .args(["--chdir", "/work", "--", "/worker", tool, resource])
             .stdin(Stdio::piped())

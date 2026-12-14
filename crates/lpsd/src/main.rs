@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod state;
 use anyhow::{bail, Context};
 use fs2::FileExt;
 use lpsd::{
@@ -11,7 +12,7 @@ use std::{
     env,
     fs::{self, OpenOptions},
     os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt},
-    path::{Path, PathBuf},
+    path::Path,
 };
 use tokio::net::{TcpListener, UnixListener};
 use tokio_stream::wrappers::UnixListenerStream;
@@ -41,18 +42,17 @@ async fn main() -> anyhow::Result<()> {
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
-    let state = PathBuf::from(env::var("LPS_STATE_DIR").unwrap_or_else(|_| "/var/lib/lps".into()));
-    fs::create_dir_all(&state)?;
-    if fs::symlink_metadata(&state)?.file_type().is_symlink() {
-        bail!("state directory must not be a symlink");
-    }
-    fs::set_permissions(&state, fs::Permissions::from_mode(0o700))?;
+    let configured = env::var_os("LPS_STATE_DIR").unwrap_or_else(|| "/var/lib/lps".into());
+    // Keep the validated directory open until all sockets and storage are closed.
+    let root = state::Root::open(Path::new(&configured))?;
+    let state = root.path();
     let lock = OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
         .mode(0o600)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
         .open(state.join("daemon.lock"))?;
     lock.try_lock_exclusive()
         .context("another lpsd already owns this state directory")?;
@@ -84,7 +84,7 @@ async fn main() -> anyhow::Result<()> {
     .await?;
     let agent_service = AgentSyscallsServer::new(kernel.clone()).max_decoding_message_size(65536);
     let supervisor_service = SupervisorServer::new(kernel.clone()).max_decoding_message_size(65536);
-    tracing::info!(state_dir = %state.display(), "lpsd ready");
+    tracing::info!(state_dir = ?configured, "lpsd ready");
     tokio::select! {
         _ = kernel.run_scheduler() => anyhow::bail!("scheduler stopped unexpectedly"),
         result = Server::builder().add_service(agent_service).serve_with_incoming(UnixListenerStream::new(agent_socket)) => result?,

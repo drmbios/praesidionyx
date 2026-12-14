@@ -16,10 +16,7 @@ case "$test_binary" in
   /app/target/*) ;;
   *) echo "the lpsd test binary is outside the target volume: $test_binary" >&2; exit 1 ;;
 esac
-# The sandbox runner looks for lps-tool beside the running binary. Newer Cargo
-# versions keep test binaries outside target/debug/deps, so copy it beside the test.
-docker run --rm --network none -v lps-target:/app/target lps-dev \
-  cp /app/target/debug/lps-tool "$(dirname "$test_binary")/lps-tool"
+# Install the test worker at the production path inside this disposable container.
 set --
 if [ -n "${LPS_APPARMOR_PROFILE:-}" ]; then
   set -- --security-opt "apparmor=$LPS_APPARMOR_PROFILE"
@@ -28,5 +25,8 @@ docker run --rm --network none "$@" --cap-drop ALL \
   --cap-add SYS_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add CHOWN \
   --security-opt no-new-privileges:true --security-opt "seccomp=$PWD/docker/seccomp-container.json" --cgroupns private \
   -v "$PWD:/app:ro" -v lps-target:/app/target:ro \
-  --entrypoint /app/docker/entrypoint.sh lps-dev \
+  --entrypoint /bin/sh lps-dev -ec '
+    install -m 0755 /app/target/debug/lps-tool /usr/local/bin/lps-tool
+    exec /app/docker/entrypoint.sh "$@"
+  ' sh \
   "$test_binary" tool_bus::tests::real_sandbox_offline --exact --ignored --nocapture

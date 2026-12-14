@@ -8,7 +8,7 @@ use lps_sdk::{agent_id, budget, spec, status_of, AgentClient};
 use serde_json::{json, Value};
 use std::{
     io::Write,
-    path::PathBuf,
+    path::Path,
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -83,8 +83,22 @@ fn main() -> Result<()> {
 
 // ---------- helpers ----------
 
-fn state_dir() -> PathBuf {
-    PathBuf::from(std::env::var("LPS_STATE_DIR").unwrap_or_else(|_| "/var/lib/lps".into()))
+const STATE: &str = "/var/lib/lps";
+const CLI: &str = "/usr/local/bin/lps";
+
+// Never hand credentials to an executable selected through PATH or LPS_BIN.
+// Reject conflicting settings instead of silently using a different daemon.
+fn check_installation() -> Result<()> {
+    if let Some(path) = std::env::var_os("LPS_STATE_DIR") {
+        ensure!(
+            path == STATE,
+            "lps-demo requires the state volume at {STATE}"
+        );
+    }
+    if let Some(bin) = std::env::var_os("LPS_BIN") {
+        ensure!(bin == CLI || bin == "lps", "lps-demo requires {CLI}");
+    }
+    Ok(())
 }
 
 /// Runs the `lps` supervisor command and parses its JSON output.
@@ -105,7 +119,11 @@ fn lps_text(args: &[&str], input: Option<&str>) -> Result<String> {
 }
 
 fn lps_raw(args: &[&str], input: Option<&str>) -> Result<std::process::Output> {
-    let mut child = Command::new(std::env::var("LPS_BIN").unwrap_or_else(|_| "lps".into()))
+    check_installation()?;
+    let mut child = Command::new(CLI)
+        .env_clear()
+        .env("PATH", "/usr/local/bin:/usr/bin:/bin")
+        .env("LPS_STATE_DIR", STATE)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -119,8 +137,9 @@ fn lps_raw(args: &[&str], input: Option<&str>) -> Result<std::process::Output> {
 }
 
 fn client() -> Result<AgentClient> {
+    check_installation()?;
     let url = std::env::var("LPS_DEMO_URL").unwrap_or_else(|_| "http://127.0.0.1:8080".into());
-    let key = std::fs::read_to_string(state_dir().join("bootstrap.key"))
+    let key = std::fs::read_to_string(Path::new(STATE).join("bootstrap.key"))
         .context("could not read the bootstrap key; run as the lps user inside the container")?;
     let api = AgentClient::new(&key, &url)?;
     let health = api.health()?;
@@ -270,13 +289,11 @@ fn capabilities() -> Result<()> {
     pass("missing capabilities denied; parent and attenuated tokens share call quota");
 
     // Copies hold signed metadata and a public key, never secret signing keys.
-    let copy = std::env::temp_dir().join(format!("lps-audit-demo-{}", std::process::id()));
-    // A new private folder: refuse one that already exists, so nobody can plant links in it.
-    use std::os::unix::fs::DirBuilderExt;
-    std::fs::DirBuilder::new().mode(0o700).create(&copy)?;
-    let result = (|| -> Result<()> {
+    {
+        let directory = private_tempdir()?;
+        let copy = directory.path();
         for name in ["audit.jsonl", "audit.head", "audit.pub"] {
-            std::fs::copy(state_dir().join(name), copy.join(name))?;
+            std::fs::copy(Path::new(STATE).join(name), copy.join(name))?;
         }
         let file = copy.join("audit.jsonl").display().to_string();
         let key = copy.join("audit.pub").display().to_string();
@@ -310,14 +327,20 @@ fn capabilities() -> Result<()> {
                 && String::from_utf8_lossy(&tampered.stderr).contains("audit hash mismatch"),
             "tampered audit copy still verified"
         );
-        Ok(())
-    })();
-    std::fs::remove_dir_all(&copy).ok();
-    result?;
+        directory.close()?;
+    }
     pass("one changed byte makes offline audit verification fail");
     lps(&["audit", "verify"], None)?;
     pass("live audit log still verifies");
     Ok(())
+}
+
+fn private_tempdir() -> std::io::Result<tempfile::TempDir> {
+    use std::os::unix::fs::PermissionsExt;
+    tempfile::Builder::new()
+        .prefix("lps-demo-")
+        .permissions(std::fs::Permissions::from_mode(0o700))
+        .tempdir_in("/tmp")
 }
 
 fn tools() -> Result<()> {
@@ -427,8 +450,9 @@ fn tools() -> Result<()> {
     pass("private-network HTTP rejected even with a signed URL capability");
 
     // gRPC Invoke through the CLI; the capability sits in a private short-lived file.
-    let cap_file = std::env::temp_dir().join(format!("lps-tool-cap.{}", std::process::id()));
-    let result = (|| -> Result<()> {
+    {
+        let directory = private_tempdir()?;
+        let cap_file = directory.path().join("capability");
         use std::os::unix::fs::OpenOptionsExt;
         let mut file = std::fs::OpenOptions::new()
             .write(true)
@@ -452,10 +476,8 @@ fn tools() -> Result<()> {
         )?;
         let inner: Value = serde_json::from_str(rpc["result_json"].as_str().unwrap_or("{}"))?;
         ensure!(inner["output"]["content"] == text);
-        Ok(())
-    })();
-    std::fs::remove_file(&cap_file).ok();
-    result?;
+        directory.close()?;
+    }
     let _ = a_session;
     finish(&api, &a)?;
     finish(&api, &b)?;
@@ -790,7 +812,8 @@ fn record() -> Result<()> {
         "env": {"TERM": "xterm-256color"}});
     let mut out = std::io::stdout().lock();
     writeln!(out, "{header}")?;
-    let mut child = Command::new(std::env::current_exe()?)
+    // On Linux this reopens the running image even if its pathname was replaced.
+    let mut child = Command::new("/proc/self/exe")
         .arg("all")
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())

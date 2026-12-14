@@ -19,9 +19,9 @@ FROM debian:bookworm-slim AS runtime
 RUN apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update && apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y --no-install-recommends ca-certificates curl util-linux bubblewrap libseccomp2 && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 lps && useradd --uid 10001 --gid lps --no-create-home lps \
     && mkdir -p /var/lib/lps && chown lps:lps /var/lib/lps && chmod 0700 /var/lib/lps
-COPY --from=builder /out/lpsd /out/lps /out/lps-tool /out/lps-demo /usr/local/bin/
-COPY docker/entrypoint.sh /usr/local/bin/lps-entrypoint
+COPY --from=builder --chmod=0755 /out/lpsd /out/lps /out/lps-tool /out/lps-demo /usr/local/bin/
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/lps-entrypoint
 USER 0:0
 ENV LPS_STATE_DIR=/var/lib/lps
-ENTRYPOINT ["lps-entrypoint"]
-CMD ["lpsd"]
+ENTRYPOINT ["/usr/local/bin/lps-entrypoint"]
+CMD ["/usr/local/bin/lpsd"]

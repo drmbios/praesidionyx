@@ -42,6 +42,8 @@ jobs:
         run: ./scripts/check-sandbox.sh
       - name: Build and boot target image
         run: docker compose up --build -d --wait
+      - name: Check runtime permissions and demo path restrictions
+        run: python3 -I scripts/test_runtime_security.py -v
       - name: Offline end-to-end acceptance demos
         run: |
           sh scripts/demo.sh

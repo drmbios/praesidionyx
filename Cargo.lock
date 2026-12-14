@@ -1458,6 +1458,7 @@ dependencies = [
  "anyhow",
  "lps-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1545,6 +1546,7 @@ dependencies = [
  "rand",
  "reqwest",
  "rmcp",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
