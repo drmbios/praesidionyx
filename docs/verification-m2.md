@@ -32,7 +32,7 @@ No live history or secret key is modified by that demonstration.
 
 `cargo audit` exits successfully but reports **RUSTSEC-2026-0173**:
 `proc-macro-error2 2.0.1` is unmaintained. The dependency path is
-`praesidionyx-caps → biscuit-auth 6.0.0 → biscuit-quote 0.3.0 → proc-macro-error2 2.0.1`.
+`lps-caps → biscuit-auth 6.0.0 → biscuit-quote 0.3.0 → proc-macro-error2 2.0.1`.
 Rust also emits an upstream future-compatibility warning for this crate. No warning
 was suppressed or advisory ignored. Disabling Biscuit's macro feature currently
 breaks compilation inside biscuit-auth 6.0.0, so the supported default features remain

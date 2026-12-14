@@ -1,5 +1,5 @@
-# Explicit opt-in on Linux after loading docker/apparmor-praesidionyx.
+# Explicit opt-in on Linux after loading docker/apparmor-lps.
 services:
-  praesidionyxd:
+  lpsd:
     security_opt:
-      - apparmor=praesidionyx-sandbox
+      - apparmor=lps-sandbox

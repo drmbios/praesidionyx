@@ -891,7 +891,7 @@
           "CAP_SYS_ADMIN"
         ]
       },
-      "comment": "Praesidionyx: bubblewrap root filesystem setup inside a new user/mount namespace"
+      "comment": "LPS: bubblewrap root filesystem setup inside a new user/mount namespace"
     }
   ]
 }

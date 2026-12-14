@@ -1,31 +1,32 @@
 services:
-  praesidionyxd:
+  lpsd:
     build:
       context: .
       dockerfile: docker/Dockerfile
       # Build downloads only; the runtime retains its private bridge network.
-      network: ${PRAESIDIONYX_BUILD_NETWORK:-default}
+      network: ${LPS_BUILD_NETWORK:-default}
       args:
-        PRAESIDIONYX_BUILD_PROFILE: ${PRAESIDIONYX_BUILD_PROFILE:-quickstart}
-    platform: ${PRAESIDIONYX_PLATFORM:-linux/arm64}
+        LPS_BUILD_PROFILE: ${LPS_BUILD_PROFILE:-quickstart}
+    # Empty means the host's own platform. CI sets linux/amd64 or linux/arm64.
+    platform: ${LPS_PLATFORM:-}
     environment:
-      PRAESIDIONYX_PROVIDER: ${PRAESIDIONYX_PROVIDER:-mock}
-      PRAESIDIONYX_AGENT_HTTP: 0.0.0.0:8080
-      PRAESIDIONYX_SUPERVISOR_HTTP: 0.0.0.0:8081
+      LPS_PROVIDER: ${LPS_PROVIDER:-mock}
+      LPS_AGENT_HTTP: 0.0.0.0:8080
+      LPS_SUPERVISOR_HTTP: 0.0.0.0:8081
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      PRAESIDIONYX_MODEL: ${PRAESIDIONYX_MODEL:-mock-v1}
-      PRAESIDIONYX_INPUT_MICROUSD_PER_TOKEN: ${PRAESIDIONYX_INPUT_MICROUSD_PER_TOKEN:-0}
-      PRAESIDIONYX_OUTPUT_MICROUSD_PER_TOKEN: ${PRAESIDIONYX_OUTPUT_MICROUSD_PER_TOKEN:-0}
-      RUST_LOG: ${PRAESIDIONYX_LOG:-info}
+      LPS_MODEL: ${LPS_MODEL:-mock-v1}
+      LPS_INPUT_MICROUSD_PER_TOKEN: ${LPS_INPUT_MICROUSD_PER_TOKEN:-0}
+      LPS_OUTPUT_MICROUSD_PER_TOKEN: ${LPS_OUTPUT_MICROUSD_PER_TOKEN:-0}
+      RUST_LOG: ${LPS_LOG:-info}
     ports:
-      - "127.0.0.1:${PRAESIDIONYX_AGENT_PORT:-18080}:8080"
-      - "127.0.0.1:${PRAESIDIONYX_SUPERVISOR_PORT:-18081}:8081"
+      - "127.0.0.1:${LPS_AGENT_PORT:-18080}:8080"
+      - "127.0.0.1:${LPS_SUPERVISOR_PORT:-18081}:8081"
     volumes:
-      - praesidionyx-state:/var/lib/praesidionyx
+      - lps-state:/var/lib/lps
     read_only: true
     cap_drop: [ALL]
-    # Only the entrypoint uses these; it drops all capabilities before praesidionyxd.
+    # Only the entrypoint uses these; it drops all capabilities before lpsd.
     cap_add: [SYS_ADMIN, SETUID, SETGID, SETPCAP, CHOWN]
     cgroup: private
     tmpfs:
@@ -36,7 +37,7 @@ services:
     pids_limit: 128
     mem_limit: 256m
     cpus: 1.0
-    networks: [praesidionyx]
+    networks: [lps]
     healthcheck:
       test: ["CMD", "setpriv", "--reuid=10001", "--regid=10001", "--clear-groups", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "curl", "--fail", "--silent", "http://127.0.0.1:8080/healthz"]
       interval: 5s
@@ -45,7 +46,7 @@ services:
       start_period: 5s
     stop_grace_period: 5s
 networks:
-  praesidionyx:
+  lps:
     driver: bridge
 volumes:
-  praesidionyx-state:
+  lps-state:

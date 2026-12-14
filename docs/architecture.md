@@ -6,13 +6,13 @@ then a private MCP connection to a disposable worker.
 
 ## Authentication, capabilities and policy
 
-`praesidionyxd` owns lifecycle state and invokes `praesidionyx-policy` before each implemented
+`lpsd` owns lifecycle state and invokes `lps-policy` before each implemented
 agent syscall. Authentication identifies the bootstrap caller or an agent session.
 A Biscuit independently grants the requested authority. Supervisors use their separate
 key and socket; their available operations are explicitly allowlisted. No agent token
 can issue capabilities, list agents or inspect audit records.
 
-`praesidionyx-caps` uses biscuit-auth 6 with an Ed25519 root key. The authority block includes
+`lps-caps` uses biscuit-auth 7 with an Ed25519 root key. The authority block includes
 a unique grant ID and exact operation/resource pair, plus checks for authenticated
 subject, expiry, cumulative calls used and requested budget ceilings. Ambient context
 comes only from the server. Explicit `trusting authority` scopes include the authorizer
@@ -28,7 +28,7 @@ retain the same authority grant ID and share a durable usage counter. A `max_cal
 means total calls under the root must be below 1, not an extra call after delegation.
 The holder retains its original token: attenuation is not revocation.
 
-The bootstrap CLI is a human provisioning tool. When a human calls `praesidionyx spawn`
+The bootstrap CLI is a human provisioning tool. When a human calls `lps spawn`
 without a token file, it makes an authenticated supervisor issuance request first.
 The agent SDK cannot do this implicitly. Spawned agents receive a UUID-bound session,
 a one-use exit token, and an own-UUID local capability for memory, messages, yield
@@ -37,7 +37,7 @@ requires the exact delegated tool capability in addition to local authority.
 
 ## Audit integrity and ordering
 
-`praesidionyx-audit` opens the JSONL file with append semantics and a single-writer lock.
+`lps-audit` opens the JSONL file with append semantics and a single-writer lock.
 Each canonical record contains its sequence, previous hash, timestamp, actor, operation,
 outcome, optional grant ID and target. Domain-separated SHA-256 hashes are signed with
 a kernel Ed25519 key distinct from the capability root and both authentication keys.
@@ -148,8 +148,8 @@ It cannot create or connect another socket. The broker and trusted worker adapte
 remain part of the security boundary: a compromised adapter could send other bytes
 to its already-authorized endpoint. Plain HTTP provides no transport confidentiality.
 Private confinement tests can supply a local connection directly. The daemon also
-recognizes exactly two immutable offline demo URLs: `http://fixtures.praesidionyx.invalid/injection`
-and `http://fixtures.praesidionyx.invalid/research`. They return compiled-in fixture bytes via
+recognizes exactly two immutable offline demo URLs: `http://fixtures.lps.invalid/injection`
+and `http://fixtures.lps.invalid/research`. They return compiled-in fixture bytes via
 a loopback connection and still require a URL capability, a real isolated worker, and
 normal taint/approval checks. These two reserved URLs never resolve DNS or forward input
 to another service. There is no arbitrary-address bypass flag. This convenience remains
@@ -195,7 +195,7 @@ limit. Rollback restores resident IDs, not files, budgets, taint, messages, or e
 effects, and never erases subsequent long-term items/history. Ownership is part of every
 query; another agent cannot restore an owner's snapshot. SQLite itself is trusted state,
 not independently signed or encrypted. Its extension registration FFI lives only in
-`praesidionyx-sandbox`; memory and all other crates forbid unsafe Rust.
+`lps-sandbox`; memory and all other crates forbid unsafe Rust.
 
 Pages/history persist across restart, but identities, sessions, delegation maps and
 registry entries do not. The MVP has no API to recover an old owner after restart.
@@ -259,7 +259,7 @@ controls; startup success is not a cached permission to skip later enforcement.
 The entrypoint starts as root only to remount the container's **private** cgroup v2
 hierarchy writable, move itself into a daemon leaf, enable cpu/memory/pids controllers,
 and delegate the agents subtree. It then switches to UID/GID 10001 and clears all
-effective, permitted, inheritable, ambient and bounding capabilities before praesidionyxd.
+effective, permitted, inheritable, ambient and bounding capabilities before lpsd.
 Each setup step must succeed; failures are logged and the real sandbox probe decides
 availability. There is no privileged mode, Docker socket, host cgroup bind or host PID
 namespace. The root filesystem is read-only; state and bounded `/tmp` are writable.
@@ -279,7 +279,7 @@ Docker Desktop compatibility tradeoff, not a capability retained by the daemon.
 `pivot_root` for bubblewrap setup; see its provenance file. Kernel capability checks
 still gate namespace/mount operations. Each worker adds its much narrower filter.
 On Linux with AppArmor, Docker's default profile denies mounts. CI explicitly loads
-`docker/apparmor-praesidionyx` and selects `docker-compose.apparmor.yml`; this opt-in
+`docker/apparmor-lps` and selects `docker-compose.apparmor.yml`; this opt-in
 Moby-derived profile permits mount/pivot_root/userns setup while retaining proc/sys
 write denials. It does not disable AppArmor globally. The profile requires AppArmor 4
 (Ubuntu 24.04). Docker Desktop on this Mac has no active AppArmor layer. Other hosts
@@ -294,5 +294,16 @@ References: [rmcp](https://docs.rs/rmcp/3.5.0/rmcp/),
 [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html).
 
 Compose defaults to the unoptimized `quickstart` Cargo profile with debug symbols disabled
-to shorten initial compilation. `PRAESIDIONYX_BUILD_PROFILE=release` selects optimization. Both
+to shorten initial compilation. `LPS_BUILD_PROFILE=release` selects optimization. Both
 profiles use identical policy and confinement code; neither relaxes a security control.
+
+## File levels and zones
+
+`lps-levels` holds the level model shared by the CLI and the daemon: ten levels, the
+firewalld-matched zones, rules files, extended-attribute marks, and the read, change and
+run decisions. `lps run` turns a level into a Landlock allow-list built from the rules
+(with carve-outs where a more restrictive folder sits inside a more trusted one) and a
+seccomp filter for sockets, terminal ioctls and namespaces, then executes the program.
+It does this before any async runtime starts, so the process is still single-threaded.
+In the daemon, each agent's level limits networking, starting taint and child
+delegation. Details: [file levels and zones](levels.md).

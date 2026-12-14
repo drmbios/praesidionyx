@@ -25,6 +25,14 @@ D = denial of service; E = elevation of privilege.
 
 ## Tested adversarial scenarios
 
+The daemon opens the private state directory with Linux `openat2` and
+`RESOLVE_NO_SYMLINKS`. A live descriptor anchors state paths under `/proc/self/fd`.
+The host and daemon account remain trusted, including the contents of existing
+volumes. The daemon checks both workspace directories before exposing one to a
+worker. Agent identifiers are parsed as UUIDs before forming workspace names.
+The container installs a root-owned worker at `/usr/local/bin/lps-tool` on its
+read-only filesystem. Native installations must protect that path and its parents.
+
 - Missing/forged/wrong-issuer/wrong-subject/expired/exhausted tokens fail; unknown
   operations remain denied even with valid signatures. Concurrent one-call use cannot double spend.
 - Appended scope/time/usage facts cannot override authority facts. Parent and descendants
@@ -89,3 +97,12 @@ Remote usage can exceed byte-based estimates or continue after cancellation, so 
 cost accounting is not a hard billing cap. Operator-supplied model prices must be
 conservative; no live paid calls were verified. Dependency/adapter vulnerabilities remain
 possible; the unsuppressed upstream maintenance warning is recorded in verification.md.
+
+## File levels
+
+`lps run` defends trusted files (level 0 system and private files, and whatever the
+rules mark more trusted than the program) from a program you choose to run at a lower
+level, such as a download at level 9. It assumes the kernel enforces Landlock and
+seccomp; it fails closed when it cannot. It does not defend against a program you run
+unconfined, against root, or against kernel bugs. Hard links, UDP and entries created
+later in split folders have the limits listed in [file levels](levels.md#limits).
