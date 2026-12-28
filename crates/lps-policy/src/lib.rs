@@ -50,36 +50,6 @@ pub fn supervisor_operation(operation: &str) -> bool {
             | "supervisor.control"
     )
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use lps_caps::{Budget, Grant};
-    #[test]
-    fn unscoped_file_and_network_rights_do_not_enable_tools() {
-        let a = Authority::from_seed(&[1; 32]).unwrap();
-        for operation in ["fs.read", "fs.write", "http.get", "unknown"] {
-            let grant = Grant {
-                subject: "alice".into(),
-                operation: operation.into(),
-                resource: "/work/file".into(),
-                expires_at: 100,
-                max_calls: 1,
-                budget: Budget::default(),
-            };
-            let (_, token) = a.issue(&grant).unwrap();
-            let ctx = Context {
-                subject: "alice",
-                operation,
-                resource: "/work/file",
-                now: 1,
-                calls_used: 0,
-                budget: &Budget::default(),
-            };
-            assert!(authorize(&a, &token, &ctx).is_err());
-            assert!(authorize(&a, "", &ctx).is_err());
-        }
-    }
-}
 
 /// Provenance only ever moves toward less trusted data; agents cannot declassify it.
 #[derive(
@@ -110,4 +80,35 @@ pub fn needs_approval(label: Label, operation: &str) -> bool {
 /// LPS levels 8 (block) and 9 (drop) have no network; see `lps zone list`.
 pub fn level_allows_network(level: u32) -> bool {
     level <= 7
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lps_caps::{Budget, Grant};
+    #[test]
+    fn unscoped_file_and_network_rights_do_not_enable_tools() {
+        let a = Authority::from_seed(&[1; 32]).unwrap();
+        for operation in ["fs.read", "fs.write", "http.get", "unknown"] {
+            let grant = Grant {
+                subject: "alice".into(),
+                operation: operation.into(),
+                resource: "/work/file".into(),
+                expires_at: 100,
+                max_calls: 1,
+                budget: Budget::default(),
+            };
+            let (_, token) = a.issue(&grant).unwrap();
+            let ctx = Context {
+                subject: "alice",
+                operation,
+                resource: "/work/file",
+                now: 1,
+                calls_used: 0,
+                budget: &Budget::default(),
+            };
+            assert!(authorize(&a, &token, &ctx).is_err());
+            assert!(authorize(&a, "", &ctx).is_err());
+        }
+    }
 }
