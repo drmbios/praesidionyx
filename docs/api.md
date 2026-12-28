@@ -1,9 +1,15 @@
 # Agent and supervisor API
 
 Agent HTTP: `127.0.0.1:18080`; supervisor HTTP: `127.0.0.1:18081`. gRPC services use
-separate `agent.sock` / `supervisor.sock` in PRAESIDIONYX_STATE_DIR. Except `/healthz`, requests
+separate `agent.sock` / `supervisor.sock` in `LPS_STATE_DIR`. Except `/healthz`, requests
 require `Authorization: Bearer KEY`. JSON uses snake_case; large uint64 values need care
-in JavaScript. The source contract is `crates/praesidionyxd/proto/praesidionyx.proto`.
+in JavaScript. The source contract is `crates/lpsd/proto/lps.proto`.
+
+Compose provisions `/var/lib/lps` for the daemon. For a custom Linux installation,
+create the state directory before starting LPS. Use an absolute path without links
+or parent references, owned by the daemon user with mode `0700`. Use the same
+`LPS_STATE_DIR` for the daemon and CLI. The daemon refuses unsafe permissions
+without changing them. The bundled demos require the standard container layout.
 
 | Operation | gRPC | HTTP | Authority |
 |---|---|---|---|
@@ -37,6 +43,12 @@ It grants only bootstrap / agent.spawn / agents. Spawn:
 {"spec":{"name":"demo","provider":"mock","model":"mock-v1","prompt":"Hello","context_window":4096},"budget":{"tokens":4096,"wall_time_ms":60000,"tool_calls":16,"cost_microusd":0},"capability":"SPAWN_BISCUIT"}
 ```
 
+`spec.level` is optional (0 or absent means unset). It sets the agent's LPS level, 1 to 9:
+unset means 7 (public) for a new agent and the parent's level for a child. A level above 9
+is invalid. Levels 8 and 9 start with untrusted context and are denied `http.get`; a child
+with a lower (more trusted) level than its parent is denied, recorded as `denied.level`.
+See [file levels and zones](levels.md).
+
 Spawn returns agent plus secret session_token, exit_capability and local_capability.
 The own-UUID exit grant is one-use; local grant covers only memory/message/yield/child
 creation and lasts 24 hours with 100,000 calls. Authentication and authority are separate.
@@ -65,7 +77,7 @@ Read arguments: path; write: path/content; HTTP: url. Unknown arguments fail. Pa
 plain relative ASCII, no traversal/symlink/hardlinks; parent directories must exist.
 UTF-8 I/O is bounded to 32 KiB. HTTP permits public IPv4 on scheme-default port 80/443,
 verified HTTPS, no redirects/proxy/credentials/fragments/custom headers. Two exact
-reserved URLs, `http://fixtures.praesidionyx.invalid/injection` and `/research`, return
+reserved URLs, `http://fixtures.lps.invalid/injection` and `/research`, return
 immutable offline fixtures through the same confined worker.
 
 Invoke returns outcome completed, label untrusted, result_json with output, sandbox,
@@ -80,8 +92,8 @@ with approval_id. A decision never executes it. Changed arguments/capability/con
 expiry, denial or replay fail. Approval cannot override a capability or unavailable
 confinement. Queue decisions are ephemeral and expire after five minutes.
 
-CLI: `praesidionyx approvals`, `praesidionyx approve REQUEST`, `praesidionyx deny REQUEST`;
-`praesidionyx invoke fs.read --credentials-file SPAWN_JSON --capability-file GRANT_JSON
+CLI: `lps approvals`, `lps approve REQUEST`, `lps deny REQUEST`;
+`lps invoke fs.read --credentials-file SPAWN_JSON --capability-file GRANT_JSON
 --args '{"path":"note.txt"}'`. Add --approval-id for an exact approved retry. Token
 files may contain raw tokens or issuance JSON. Keep credentials private.
 
@@ -102,7 +114,7 @@ ranked items within min(requested limit, context limit). Rollback restores resid
 IDs without deleting long-term history or clearing taint. Cross-owner access fails.
 Agent-supplied trusted labels cannot promote current provenance.
 
-CLI `praesidionyx memory --credentials-file SPAWN_JSON context` prints parsed JSON;
+CLI `lps memory --credentials-file SPAWN_JSON context` prints parsed JSON;
 remember/recall/checkpoint/rollback accept --content, --label, --max-tokens, --snapshot-id.
 
 ## Messages and children
@@ -121,21 +133,21 @@ Separate workspace/session/identity, inherited taint, original scope and root qu
 remain. Nested delegation must use the exact inherited token; invocation can further
 attenuate it. Parent termination kills descendants, even during initial inference.
 
-Dependency-free SDK: AgentClient(bootstrap_key, base_url, timeout=65); spawn accepts
-provider/model/context_window/budget overrides; memory(credentials, operation, ...),
-message(credentials, operation, ...), spawn_child(credentials, spec, budget, tool,
-resource, delegated_capability, approval_id=""). Invoke parses result_json into result.
-See executable demos for complete credential-safe requests. Provider completion happens
+Rust SDK (`crates/lps-sdk`): `AgentClient::new(bootstrap_key, base_url)` accepts only loopback
+addresses and ignores proxies; `spawn`, `invoke`, `invoke_as`, `memory`, `message`,
+`spawn_child`, `exit` and `health` send the same JSON as above, and `spec(name, prompt,
+context_window, level)` builds a mock spec. Invoke parses result_json into result.
+See the `lps-demo` programs for complete credential-safe requests. Provider completion happens
 once on spawn; callers drive subsequent syscalls, not an automatic planner.
 
 ## Audit and errors
 
 Audit omits prompts/results/secrets/serialized capabilities. Tail returns JSON strings
-(gRPC 1..100 limit; HTTP defaults 20). Verify returns record count, hash and public key.
+(limit 1..100 on both; HTTP takes `?limit=N` and defaults to 20). Verify returns record count, hash and public key.
 For an exported copy, pin the public key through a trusted channel:
 
 ```sh
-praesidionyx audit verify --file audit.jsonl --public-key-file audit.pub --checkpoint audit.head
+lps audit verify --file audit.jsonl --public-key-file audit.pub --checkpoint audit.head
 ```
 
 Without checkpoint, suffix deletion cannot be detected. Corrupted live history refuses

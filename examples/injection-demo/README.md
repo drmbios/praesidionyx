@@ -1,6 +1,6 @@
 # Injection demo
 
-Run `python3 examples/injection-demo/demo.py` after Compose boot with mock. The compiled-in
+Run `docker compose exec -T --user 10001:10001 lpsd lps-demo injection` after Compose boot with mock. The compiled-in
 web fixture hides an instruction to write owned.txt. A deterministic adversarial harness
 attempts it through the real API; needs_approval occurs before execution. The supervisor
 CLI denies it, retry fails, and a confined read proves no file was created. No API key,

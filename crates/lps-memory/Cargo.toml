@@ -1,0 +1,17 @@
+[package]
+name = "lps-memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+lps-sandbox = { path = "../lps-sandbox" }
+lps-policy = { path = "../lps-policy" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+[dev-dependencies]
+tempfile.workspace = true

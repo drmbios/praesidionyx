@@ -1,4 +1,5 @@
 import {PolicyDemo} from './policy.mjs';
+import {ZONES, explain} from './levels.mjs';
 const $ = id => document.getElementById(id);
 const demo = new PolicyDemo();
 const scenarios = {
@@ -50,7 +51,7 @@ $('reset').addEventListener('click',()=>reset());
 $('scope-select').addEventListener('change',e=>run(()=>{demo.changeScope(e.target.value==='none'?'':e.target.value);demo.record('capability.select','changed','A different simulated grant selected. Pending approvals cleared.');}));
 document.querySelectorAll('[data-scenario]').forEach(b=>b.addEventListener('click',()=>reset(b.dataset.scenario)));
 function route() {
-  let view=location.hash.slice(1); if(!['playground','memory','evidence','architecture'].includes(view))view='playground';
+  let view=location.hash.slice(1); if(!['playground','levels','memory','evidence','architecture'].includes(view))view='playground';
   document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='view-'+view);
   document.querySelectorAll('[data-view]').forEach(a=>{const active=a.dataset.view===view;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
 }
@@ -92,5 +93,20 @@ $('replay').addEventListener('click',()=>{
   next();
 });
 $('copy-command').addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText('python3 scripts/quickstart.py');$('copy-command').textContent='Copied ✓';}catch{$('copy-command').textContent='Select the command to copy';}
+  try{await navigator.clipboard.writeText('sh scripts/quickstart.sh');$('copy-command').textContent='Copied ✓';}catch{$('copy-command').textContent='Select the command to copy';}
 });loadEvidence();
+
+// File levels: explain decisions with the same rules as `lps explain`.
+for(const z of ZONES){const o=element('option',`${z.level} · ${z.name}`);o.value=String(z.level);$('lv-level').append(o);
+  const li=element('li');li.append(element('span',String(z.level),'subtle'),element('span',z.name,'op'),element('span',z.firewalld==='—'?'LPS only':'firewalld '+z.firewalld,'outcome'),element('span',z.network,'event-detail'));$('lv-zones').append(li);}
+$('lv-level').value='7';
+function askLevels(){
+  try{const r=explain($('lv-level').value,$('lv-action').value,$('lv-path').value,$('lv-rules').value);
+    $('lv-result').textContent=`${r.allowed?'Yes':'No'}. ${r.reason} The file is level ${r.object.level} (${r.object.kind}) because of the rule for ${r.object.because}.`;
+    $('lv-result').dataset.outcome=r.allowed?'allowed':'denied';
+    $('lv-command').textContent=`lps explain ${r.zone} ${$('lv-action').value} ${$('lv-path').value.trim()}`;}
+  catch(e){$('lv-result').textContent=e.message;$('lv-result').dataset.outcome='denied';$('lv-command').textContent='';}
+}
+$('lv-ask').addEventListener('click',askLevels);
+for(const id of ['lv-level','lv-action'])$(id).addEventListener('change',askLevels);
+$('lv-path').addEventListener('keydown',e=>{if(e.key==='Enter')askLevels();});askLevels();

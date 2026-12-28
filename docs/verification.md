@@ -3,6 +3,8 @@
 Verified locally on **2026-10-01**, Apple Silicon, Docker Desktop Linux/arm64,
 Rust stable **1.98.1**, with mock and no API key or live model calls.
 Historical reports: [M1](verification-m1.md), [M2](verification-m2.md), [M3](verification-m3.md).
+The LPS rename, file levels and Rust demos were verified separately; see
+[LPS levels verification](#lps-levels-verification-2026-12-13) at the end.
 
 ## Results
 
@@ -26,7 +28,7 @@ Historical reports: [M1](verification-m1.md), [M2](verification-m2.md), [M3](ver
 | Missing cgroup delegation, all capabilities dropped | Current daemon booted; health OK and tools disabled visibly |
 | Runtime identity/capabilities | UID/GID 10001; Inh/Prm/Eff/Bnd/Amb all zero; NoNewPrivs=1 |
 | Base Compose + explicit AppArmor override | Configuration valid; profile parser validation retained from M3 |
-| Python/shell/documented JSON syntax | Passed |
+| Shell/documented JSON syntax (Python helpers at the time; now Rust `lps-demo`) | Passed |
 | Recorded terminal demo | All seven demos passed; 43 output events, 60.8 s; asciicast v2 validated, no credential fields/long tokens |
 | cargo-audit 0.22.2 against current RustSec checkout | 331 dependencies, 1,278 advisories; no vulnerability/yanked errors; one unmaintained warning |
 
@@ -61,10 +63,10 @@ and the inherited child floor even when a broader grant is selected.
 ./scripts/check.sh
 ./scripts/check-sandbox.sh
 ./scripts/audit.sh
-python3 scripts/quickstart.py
-python3 scripts/record-demo.py
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx features
-docker compose exec --user 10001:10001 praesidionyxd praesidionyx audit verify
+sh scripts/quickstart.sh
+sh scripts/record-demo.sh
+docker compose exec --user 10001:10001 lpsd lps features
+docker compose exec --user 10001:10001 lpsd lps audit verify
 ```
 
 The quickstart selects mock, clears the remote key, builds/boots, runs lifecycle,
@@ -140,3 +142,17 @@ The MVP still trusts the host/kernel/Docker administrator/daemon/adapters. Persi
 agent recovery, global disk quotas, capability revocation, audit rotation/remote anchoring,
 rate limits and production hardening remain open. SQLite is not independently signed or
 encrypted; audit plus local checkpoint can be rolled back together by a volume administrator.
+
+## LPS levels verification (2026-12-13)
+
+Verified on Linux 6.18 (x86_64), Rust stable, in a cloud container without the
+full Docker build (its build network had no package access).
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace` | All passed, including 8 level-model tests and the agent-level lifecycle test |
+| Real Landlock + seccomp test (`crates/lps-levels/tests/enforce.rs`) | Passed, enforced: level 5 could read system files, could not write `/etc`, could not read or write level 0 private files, could write level 5 and 9 folders, could not run a level 9 script, could not listen on TCP |
+| rustfmt and strict Clippy | Passed, warnings denied |
+| `cargo audit` | 0 vulnerabilities; one unmaintained warning (chrono via rmcp, no fix released) |
+| `lps run --zone public` by hand | Could not read `~/.bashrc` or write `/etc`; could write `/tmp` and `~/Downloads`; a script in Downloads was refused |
+| `lps-demo` against a native daemon | lifecycle, capabilities, memory and levels passed; tools, injection, researcher and the scheduler's tool step need cgroup v2 delegation, which this host lacked, so CI covers them |

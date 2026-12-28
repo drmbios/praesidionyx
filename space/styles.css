@@ -7,3 +7,4 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 @media(max-width:620px){.button{font-size:11px;padding:12px 14px}input,select{font-size:12px;min-height:40px}.action-hint,.footnote{font-size:11px}}
+textarea{display:block;width:100%;border:1px solid #e4e0eb;background:#fbfaff;border-radius:5px;padding:9px 10px;font:10px ui-monospace,SFMono-Regular,monospace;color:#554a64;margin-top:7px;resize:vertical}textarea:focus-visible{outline:3px solid #a08bef;outline-offset:3px}
